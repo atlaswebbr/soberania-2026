@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- TELA 1: CRIAÇÃO DO PRESIDENTE E PARTIDO (ESTILO PLANALTO) -->
   <section id="screen-setup" class="screen active">
     <div class="setup-container">
       <header class="setup-header">
@@ -15,16 +14,13 @@
         <h1>SOBERANIA <span>2026</span></h1>
         <p>Configure seu perfil presidencial, defina sua doutrina política e assuma o comando de Brasília.</p>
       </header>
-
       <form id="setup-form" class="setup-grid">
-        <!-- Bloco 1: Dados Pessoais -->
         <div class="card">
           <h2>1. Perfil do Presidente</h2>
           <div class="form-group">
             <label for="pres-name">Nome Completo</label>
             <input type="text" id="pres-name" placeholder="Ex: Saulo Santana" required />
           </div>
-
           <div class="form-row">
             <div class="form-group">
               <label for="pres-age">Idade</label>
@@ -40,7 +36,6 @@
               </select>
             </div>
           </div>
-
           <div class="form-row">
             <div class="form-group">
               <label for="pres-state">Estado de Origem</label>
@@ -70,8 +65,6 @@
             </div>
           </div>
         </div>
-
-        <!-- Bloco 2: Partido e Ideologia -->
         <div class="card">
           <h2>2. Partido & Doutrina</h2>
           <div class="form-row">
@@ -84,33 +77,21 @@
               <input type="color" id="party-color" value="#009c3b" />
             </div>
           </div>
-
           <div class="form-group">
             <label for="party-name">Nome do Partido</label>
             <input type="text" id="party-name" placeholder="Ex: Partido Nacional Brasileiro" required />
           </div>
-
           <div class="form-group">
             <label for="ideology-econ">Eixo Econômico: <span id="lbl-econ">Desenvolvimentismo Misto</span></label>
             <input type="range" id="ideology-econ" min="-2" max="2" value="0" />
-            <div class="range-labels">
-              <span>Estatista</span>
-              <span>Misto</span>
-              <span>Liberal</span>
-            </div>
+            <div class="range-labels"><span>Estatista</span><span>Misto</span><span>Liberal</span></div>
           </div>
-
           <div class="form-group">
             <label for="ideology-soc">Eixo Social & Institucional: <span id="lbl-soc">Pragmático</span></label>
             <input type="range" id="ideology-soc" min="-2" max="2" value="0" />
-            <div class="range-labels">
-              <span>Progressista</span>
-              <span>Pragmático</span>
-              <span>Conservador</span>
-            </div>
+            <div class="range-labels"><span>Progressista</span><span>Pragmático</span><span>Conservador</span></div>
           </div>
         </div>
-
         <div class="setup-footer">
           <button type="submit" class="btn-primary">TOMAR POSSE EM BRASÍLIA ➔</button>
           <button type="button" id="btn-load-save" class="btn-secondary" style="display:none;">CONTINUAR MANDATO SALVO</button>
@@ -118,10 +99,7 @@
       </form>
     </div>
   </section>
-
-  <!-- TELA 2: PAINEL PRINCIPAL DO GOVERNO -->
   <section id="screen-game" class="screen">
-    <!-- Barra Superior de Indicadores -->
     <header class="topbar">
       <div class="gov-identity">
         <span id="hud-party-badge" class="party-tag">PNB</span>
@@ -130,38 +108,16 @@
           <small id="hud-date">Janeiro de 2026 • Turno 1</small>
         </div>
       </div>
-
       <div class="kpi-strip">
-        <div class="kpi" title="Aprovação Popular">
-          <span>Aprovação</span>
-          <strong id="kpi-approval">52%</strong>
-        </div>
-        <div class="kpi" title="Crescimento Anualizado do PIB">
-          <span>PIB (a.a.)</span>
-          <strong id="kpi-gdp">+2,1%</strong>
-        </div>
-        <div class="kpi" title="Inflação Acumulada (IPCA)">
-          <span>Inflação</span>
-          <strong id="kpi-inflation">4,5%</strong>
-        </div>
-        <div class="kpi" title="Taxa Básica de Juros">
-          <span>Selic</span>
-          <strong id="kpi-selic">11,25%</strong>
-        </div>
-        <div class="kpi" title="Saldo Fiscal Mensal (R$ Bilhões)">
-          <span>Caixa / Mês</span>
-          <strong id="kpi-budget">+R$ 4,2 bi</strong>
-        </div>
-        <div class="kpi" title="Apoio no Congresso Nacional">
-          <span>Congresso</span>
-          <strong id="kpi-congress">48%</strong>
-        </div>
+        <div class="kpi" title="Aprovação Popular"><span>Aprovação</span><strong id="kpi-approval">52%</strong></div>
+        <div class="kpi" title="Crescimento Anualizado do PIB"><span>PIB (a.a.)</span><strong id="kpi-gdp">+2,1%</strong></div>
+        <div class="kpi" title="Inflação Acumulada (IPCA)"><span>Inflação</span><strong id="kpi-inflation">4,5%</strong></div>
+        <div class="kpi" title="Taxa Básica de Juros"><span>Selic</span><strong id="kpi-selic">11,25%</strong></div>
+        <div class="kpi" title="Saldo Fiscal Mensal (R$ Bilhões)"><span>Caixa / Mês</span><strong id="kpi-budget">+R$ 4,2 bi</strong></div>
+        <div class="kpi" title="Apoio no Congresso Nacional"><span>Congresso</span><strong id="kpi-congress">48%</strong></div>
       </div>
-
       <button id="btn-next-turn" class="btn-turn">AVANÇAR MÊS ⏭</button>
     </header>
-
-    <!-- Navegação das Abas -->
     <nav class="tabs">
       <button class="tab-btn active" data-tab="tab-mapa">🗺️ Território (27 UFs)</button>
       <button class="tab-btn" data-tab="tab-economia">📊 Economia & Orçamento</button>
@@ -169,10 +125,7 @@
       <button class="tab-btn" data-tab="tab-defesa">🛡️ Defesa & Geopolítica</button>
       <button class="tab-btn" data-tab="tab-diario">📰 Diário Oficial</button>
     </nav>
-
-    <!-- Conteúdo das Abas -->
     <main class="game-content">
-      <!-- ABA 1: MAPA DO BRASIL -->
       <div id="tab-mapa" class="tab-panel active">
         <div class="split-layout">
           <div class="card map-box">
@@ -184,26 +137,17 @@
                 <option value="infra">Filtro: Infraestrutura</option>
               </select>
             </div>
-            <div id="brazil-map-container" class="svg-wrapper">
-              <!-- O mapa interativo dos 27 estados será renderizado aqui pelo ui.js -->
-            </div>
+            <div id="brazil-map-container" class="svg-wrapper"></div>
           </div>
-
           <div class="card state-inspector" id="state-details">
             <h3>Selecione um Estado no Mapa</h3>
             <p class="muted">Clique em qualquer unidade federativa para inspecionar PIB local, aprovação do governo, infraestrutura e realizar investimentos diretos.</p>
           </div>
         </div>
       </div>
-
-      <!-- ABA 2: ECONOMIA & ORÇAMENTO -->
       <div id="tab-economia" class="tab-panel">
-        <div class="grid-2" id="economy-controls">
-          <!-- Renderizado dinamicamente na Etapa 3 -->
-        </div>
+        <div class="grid-2" id="economy-controls"></div>
       </div>
-
-      <!-- ABA 3: CONGRESSO & LEIS -->
       <div id="tab-congresso" class="tab-panel">
         <div class="card">
           <h3>Câmara dos Deputados & Senado Federal</h3>
@@ -211,8 +155,6 @@
           <div id="congress-benches"></div>
         </div>
       </div>
-
-      <!-- ABA 4: DEFESA & GEOPOLÍTICA -->
       <div id="tab-defesa" class="tab-panel">
         <div class="card">
           <h3>Ministério da Defesa & Relações Exteriores</h3>
@@ -220,8 +162,6 @@
           <div id="defense-overview"></div>
         </div>
       </div>
-
-      <!-- ABA 5: DIÁRIO OFICIAL / LOG -->
       <div id="tab-diario" class="tab-panel">
         <div class="card">
           <h3>Histórico de Atos do Governo</h3>
@@ -230,7 +170,6 @@
       </div>
     </main>
   </section>
-
   <script src="dados.js"></script>
   <script src="motor.js"></script>
   <script src="ui.js"></script>
