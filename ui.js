@@ -1,11 +1,11 @@
 // =====================================================================
-// SOBERANIA 2026 - INTERFACE E RENDERIZAÇÃO (v3.0 - O Painel de Controle)
+// SOBERANIA 2026 - INTERFACE E RENDERIZAÇÃO (v4.0 - O Verdadeiro Painel)
 // =====================================================================
 
 document.addEventListener("DOMContentLoaded", () => {
     configurarSetup();
     configurarAbas();
-    injetarNovasAbas(); // Injeta Focos e Tecnologia no HTML do Claude
+    injetarNovasAbas();
     configurarSlidersSetup();
 
     document.getElementById('btn-next-turn').addEventListener('click', () => {
@@ -36,37 +36,68 @@ function injetarNovasAbas() {
     const tabsNav = document.querySelector('.tabs');
     if (!tabsNav) return;
     
-    // Cria o botão de Focos
+    // Remove abas antigas que não existem mais (se houver)
+    // Adiciona as novas abas necessárias
     let btnFocos = document.createElement('button');
     btnFocos.className = 'tab-btn';
     btnFocos.setAttribute('data-tab', 'tab-focos');
     btnFocos.innerHTML = '🎯 Focos Nacionais';
     tabsNav.appendChild(btnFocos);
 
-    // Cria o botão de Tecnologia
     let btnTech = document.createElement('button');
     btnTech.className = 'tab-btn';
     btnTech.setAttribute('data-tab', 'tab-tech');
-    btnTech.innerHTML = '🔬 Pesquisa & Tech';
+    btnTech.innerHTML = '🔬 Pesquisa';
     tabsNav.appendChild(btnTech);
 
-    // Cria o painel de Focos
+    let btnDiplo = document.createElement('button');
+    btnDiplo.className = 'tab-btn';
+    btnDiplo.setAttribute('data-tab', 'tab-diplo');
+    btnDiplo.innerHTML = '🌎 Diplomacia';
+    tabsNav.appendChild(btnDiplo);
+
     const gameContent = document.querySelector('.game-content');
+
+    // Painel de Focos
     let panelFocos = document.createElement('div');
     panelFocos.id = 'tab-focos';
     panelFocos.className = 'tab-panel';
-    panelFocos.innerHTML = `<div class="card"><h3>Focos Nacionais (HoI4)</h3><div id="focos-container"></div></div>`;
+    panelFocos.innerHTML = `<div class="card"><h3>Árvore de Focos</h3><div id="focos-container" class="grid-2" style="margin-top:20px;"></div></div>`;
     gameContent.appendChild(panelFocos);
 
-    // Cria o painel de Tech
+    // Painel de Tech
     let panelTech = document.createElement('div');
     panelTech.id = 'tab-tech';
     panelTech.className = 'tab-panel';
-    panelTech.innerHTML = `<div class="card"><h3>Pesquisa Tecnológica</h3><div id="tech-container"></div></div>`;
+    panelTech.innerHTML = `<div class="card"><h3>Centro de Pesquisa</h3><div id="tech-container" class="grid-3" style="margin-top:20px;"></div></div>`;
     gameContent.appendChild(panelTech);
 
-    // Re-configura os listeners das abas para incluir as novas
+    // Painel de Diplomacia
+    let panelDiplo = document.createElement('div');
+    panelDiplo.id = 'tab-diplo';
+    panelDiplo.className = 'tab-panel';
+    panelDiplo.innerHTML = `<div class="card"><h3>Itamaraty & Relações Exteriores</h3><div id="diplo-container" class="grid-2" style="margin-top:20px;"></div></div>`;
+    gameContent.appendChild(panelDiplo);
+
     configurarAbas();
+}
+
+function configurarAbas() {
+    const botoes = document.querySelectorAll('[data-tab]');
+    botoes.forEach(btn => {
+        const newBtn = btn.cloneNode(true);
+        btn.replaceWith(newBtn);
+    });
+    
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('[data-tab]').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            const targetPanel = document.getElementById(btn.getAttribute('data-tab'));
+            if(targetPanel) targetPanel.classList.add('active');
+        });
+    });
 }
 
 function configurarSlidersSetup() {
@@ -125,7 +156,6 @@ function iniciarTelaJogo() {
 function atualizarTUDO() {
     document.getElementById('hud-date').textContent = `Mês ${Estado.mes} de ${Estado.ano}`;
     
-    // HUD KPIs (Adequando aos IDs do index.html do Claude)
     document.getElementById('kpi-approval').textContent = `${Estado.aprovacao.toFixed(1)}%`;
     document.getElementById('kpi-approval').style.color = Estado.aprovacao < 30 ? 'var(--danger)' : (Estado.aprovacao > 60 ? 'var(--br-green)' : 'var(--warning)');
     
@@ -133,49 +163,27 @@ function atualizarTUDO() {
     document.getElementById('kpi-inflation').textContent = `${Estado.inflacao.toFixed(1)}%`;
     document.getElementById('kpi-selic').textContent = `${Estado.selic.toFixed(1)}%`;
     document.getElementById('kpi-budget').textContent = `R$ ${Estado.tesouro.toFixed(1)} bi`;
-    
-    // Congresso (Calculado baseado na popularidade do governo)
-    let apoioCongresso = Estado.capitalPolitico > 50 ? 60 : 40;
-    document.getElementById('kpi-congress').textContent = `${apoioCongresso}%`;
+    document.getElementById('kpi-congress').textContent = `${calcularApoioCongresso().toFixed(0)}%`;
 
-    // Renderiza as abas ativas
     renderizarMapa();
     renderizarEconomia();
     renderizarCongresso();
-    renderizarDefesa();
+    renderizarDefesa(); // Diplomacia e Defesa na mesma aba
     renderizarFocos();
     renderizarTecnologia();
+    renderizarDiplomacia();
     renderizarDiario();
 }
 
-function configurarAbas() {
-    const botoes = document.querySelectorAll('[data-tab]');
-    botoes.forEach(btn => {
-        // Remove listener antigo para não duplicar
-        btn.replaceWith(btn.cloneNode(true));
-    });
-    
-    // Re-seleciona após o clone
-    const newBotoes = document.querySelectorAll('[data-tab]');
-    newBotoes.forEach(btn => {
-        btn.addEventListener('click', () => {
-            newBotoes.forEach(b => b.classList.remove('active'));
-            document.querySelectorAll('.tab-panel').forEach(c => c.classList.remove('active'));
-            btn.classList.add('active');
-            document.getElementById(btn.getAttribute('data-tab')).classList.add('active');
-        });
-    });
-}
-
-// ===== MAPA =====
+// ===== MAPA E PROVÍNCIAS =====
 function renderizarMapa(filtro) {
-    filtro = filtro || (document.getElementById('map-filter') ? document.getElementById('map-filter').value : 'approval');
+    filtro = filtro || (document.getElementById('map-filter') ? document.getElementById('map-filter').value : 'lealdade');
     const ufsPaths = document.querySelectorAll('.uf-path');
     if (ufsPaths.length === 0) return;
 
     let min = 99999, max = -99999;
     Estado.estados.forEach(est => {
-        let v = filtro === 'gdp' ? est.infraestrutura : est.lealdade;
+        let v = filtro === 'pib' ? est.provincias.reduce((acc, p) => acc + (p.pop * p.infra), 0) : est.lealdade;
         if (v > max) max = v;
         if (v < min) min = v;
     });
@@ -185,7 +193,7 @@ function renderizarMapa(filtro) {
         if (!path) return;
         
         path.classList.remove('nivel-critico', 'nivel-baixo', 'nivel-medio', 'nivel-bom', 'nivel-otimo');
-        let valor = filtro === 'gdp' ? est.infraestrutura : est.lealdade;
+        let valor = filtro === 'pib' ? est.provincias.reduce((acc, p) => acc + (p.pop * p.infra), 0) : est.lealdade;
         let pct = max === min ? 0.5 : (valor - min) / (max - min);
         
         if (pct < 0.2) path.classList.add('nivel-critico');
@@ -212,34 +220,35 @@ function selecionarEstado(uf, pathElement) {
     if (pathElement) pathElement.classList.add('is-selected');
 
     const est = Estado.estados.find(e => e.uf === uf);
-    
-    // Formata os recursos
-    let recHtml = Object.keys(est.recursos).map(r => `<span class="tag-pill" style="background:rgba(255,255,255,0.1); color:#fff;">${r}: ${est.recursos[r]}</span>`).join(' ');
+    let provinciasHtml = est.provincias.map(prov => `
+        <div style="margin-top:10px; padding:15px; background:var(--bg-panel); border-left:3px solid var(--br-blue); border-radius:6px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                <strong>${prov.nome}</strong>
+                <span class="tag-pill" style="background:rgba(255,255,255,0.1); color:#fff;">Pop: ${prov.pop}M</span>
+            </div>
+            <p class="muted" style="font-size:0.8rem; margin-bottom:10px;">Terreno: ${prov.terreno} | Infra: ${prov.infra}/100</p>
+            <div class="stat-row" style="font-size:0.8rem; border:none; padding:2px 0;"><span class="label">Slots Civis Livres</span> <span class="value" style="color:var(--br-green);">${prov.slotsCivis}</span></div>
+            <div class="stat-row" style="font-size:0.8rem; border:none; padding:2px 0;"><span class="label">Slots Militares Livres</span> <span class="value" style="color:var(--danger);">${prov.slotsMilit}</span></div>
+            
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button class="btn-primary" style="font-size:0.7rem; padding:5px 10px;" onclick="window.construirProv('${prov.id}', 'civil')">Fábrica Civil (R$ 50)</button>
+                <button class="btn-danger" style="font-size:0.7rem; padding:5px 10px;" onclick="window.construirProv('${prov.id}', 'militar')">Fábrica Militar (R$ 80)</button>
+            </div>
+        </div>
+    `).join('');
 
     document.getElementById('state-details').innerHTML = `
         <div class="state-inspector">
             <h3>${est.nome} <span class="uf-chip">${est.uf}</span></h3>
-            <p><strong>População:</strong> ${est.pop} milhões</p>
-            <p><strong>Infraestrutura:</strong> ${est.infraestrutura}/100</p>
             <p><strong>Lealdade ao Governo:</strong> ${est.lealdade}%</p>
-            <div style="margin-top:10px; margin-bottom:15px; display:flex; gap:5px; flex-wrap:wrap;">
-                ${recHtml}
-            </div>
-            
-            <h4 style="color:var(--br-yellow); margin-bottom:5px;">Slots de Construção</h4>
-            <div class="stat-row"><span class="label">Fábricas Civis (Livres)</span> <span class="value" style="color:var(--br-green);">${est.slotsCivis}</span></div>
-            <div class="stat-row"><span class="label">Fábricas Militares (Livres)</span> <span class="value" style="color:var(--danger);">${est.slotsMilitares}</span></div>
-            
-            <div class="invest-actions" style="margin-top:15px;">
-                <button class="btn-secondary" onclick="window.construir('${uf}', 'civil')">Construir Fábrica Civil (R$ 50 bi)</button>
-                <button class="btn-danger" onclick="window.construir('${uf}', 'militar')">Construir Fábrica Militar (R$ 50 bi)</button>
-            </div>
+            <h4 style="color:var(--br-yellow); margin-top:20px; margin-bottom:10px;">Províncias e Construções:</h4>
+            ${provinciasHtml}
         </div>
     `;
 }
 
-window.construir = function(uf, tipo) {
-    const res = construir(uf, tipo);
+window.construirProv = function(provId, tipo) {
+    const res = construirProvincia(provId, tipo);
     alert(res.msg);
     if (res.sucesso) { atualizarTUDO(); salvarJogo(); }
 };
@@ -251,19 +260,20 @@ function renderizarEconomia() {
     
     el.innerHTML = `
         <div class="card">
-            <h3>Macroeconomia</h3>
-            <div class="stat-row"><span class="label">PIB Total</span> <span class="value">R$ ${Estado.pib.toFixed(1)} bi</span></div>
-            <div class="stat-row"><span class="label">Tesouro Nacional</span> <span class="value" style="color:${Estado.tesouro > 0 ? 'var(--br-green)' : 'var(--danger)'}">R$ ${Estado.tesouro.toFixed(1)} bi</span></div>
+            <h3>Indicadores Macroeconômicos</h3>
+            <div class="stat-row"><span class="label">PIB Nacional</span> <span class="value">R$ ${Estado.pib.toFixed(1)} bi</span></div>
+            <div class="stat-row"><span class="label">Tesouro (Caixa)</span> <span class="value" style="color:${Estado.tesouro > 0 ? 'var(--br-green)' : 'var(--danger)'}">R$ ${Estado.tesouro.toFixed(1)} bi</span></div>
             <div class="stat-row"><span class="label">Dívida Pública</span> <span class="value">R$ ${Estado.divida.toFixed(1)} bi</span></div>
             <div class="stat-row"><span class="label">Desemprego</span> <span class="value">${Estado.desemprego.toFixed(1)}%</span></div>
+            <div class="stat-row"><span class="label">Inflação</span> <span class="value">${Estado.inflacao.toFixed(1)}%</span></div>
         </div>
         
         <div class="card slider-card">
-            <h3>Política Fiscal e Monetária</h3>
+            <h3>Política Monetária</h3>
             <div class="form-group">
                 <label>Taxa Selic <span class="val">${Estado.selic.toFixed(2)}%</span></label>
                 <input type="range" min="2" max="20" step="0.25" value="${Estado.selic}" onchange="window.mudarSelic(this.value)">
-                <p class="muted" style="font-size:0.8rem; margin-top:5px;">Juros altos controlam a inflação, mas aumentam o desemprego e a dívida.</p>
+                <p class="muted" style="font-size:0.8rem; margin-top:5px;">Selic alta segura a inflação, mas aumenta a dívida e o desemprego.</p>
             </div>
         </div>
     `;
@@ -271,13 +281,13 @@ function renderizarEconomia() {
 
 window.mudarSelic = function(v) { Estado.selic = parseFloat(v); atualizarTUDO(); salvarJogo(); };
 
-// ===== CONGRESSO / POLÍTICA =====
+// ===== CONGRESSO E LEIS =====
 function renderizarCongresso() {
     const el = document.getElementById('congress-benches');
     if (!el) return;
 
     let html = `<div class="capital-politico-box"><span>Capital Político:</span><strong>${Estado.capitalPolitico.toFixed(0)} / 100</strong></div>`;
-    html += `<h4>Classes Sociais (Vic3)</h4><div class="grid-3" style="margin-top:10px; margin-bottom:20px;">`;
+    html += `<h4 style="margin-top:20px; color:var(--br-yellow);">Classes Sociais (Satisfação)</h4><div class="grid-3" style="margin-top:10px; margin-bottom:30px;">`;
     
     for (let id in Estado.populacao) {
         let p = Estado.populacao[id];
@@ -285,34 +295,36 @@ function renderizarCongresso() {
         html += `
             <div class="ig-card" style="border-left-color:${cor};">
                 <strong>${p.nome}</strong>
-                <small>Renda: R$ ${p.renda} | Pop: ${p.popNacional}%</small>
+                <small>${p.demanda}</small>
                 <div class="stat-row" style="padding:5px 0; border:none;"><span class="label">Satisfação</span><span class="value" style="color:${cor}">${p.satisfacao.toFixed(0)}%</span></div>
                 <div class="progress-track"><div class="progress-fill" style="width:${p.satisfacao}%; background:${cor};"></div></div>
             </div>
         `;
     }
     html += `</div>`;
+
+    html += `<h4 style="color:var(--br-yellow);">Leis Disponíveis para Votação</h4><div class="grid-2" style="margin-top:10px;">`;
+    DADOS_BRASIL.leis.forEach(lei => {
+        let isAtiva = Estado.leisAtivas.includes(lei.id);
+        html += `
+            <div class="card" style="border-top:3px solid ${isAtiva ? 'var(--br-green)' : 'var(--border)'}; opacity:${isAtiva ? '0.6' : '1'}; padding:15px;">
+                <h4>${lei.nome}</h4>
+                <p class="muted" style="font-size:0.85rem; margin-bottom:10px;">${lei.desc}</p>
+                ${isAtiva ? `<button class="btn-secondary" disabled>Lei Sancionada</button>` : `<button class="btn-primary" onclick="window.passarLei('${lei.id}')">Pautar Votação (Custo: 30 CP)</button>`}
+            </div>
+        `;
+    });
+    html += `</div>`;
     el.innerHTML = html;
 }
 
-// ===== DEFESA =====
-function renderizarDefesa() {
-    const el = document.getElementById('defense-overview');
-    if (!el) return;
-    el.innerHTML = `
-        <div class="card">
-            <h3>Forças Armadas</h3>
-            <p class="muted">O poder militar depende do orçamento e da indústria bélica.</p>
-            <div class="defense-grid">
-                <div class="defense-stat"><span>Exército</span><strong>Em breve</strong></div>
-                <div class="defense-stat"><span>Marinha</span><strong>Em breve</strong></div>
-                <div class="defense-stat"><span>Aeronáutica</span><strong>Em breve</strong></div>
-            </div>
-        </div>
-    `;
-}
+window.passarLei = function(id) {
+    const res = proporLei(id);
+    alert(res.msg);
+    atualizarTUDO(); salvarJogo();
+};
 
-// ===== FOCOS NACIONAIS (HOI4) =====
+// ===== FOCOS NACIONAIS =====
 function renderizarFocos() {
     const el = document.getElementById('focos-container');
     if (!el) return;
@@ -321,15 +333,13 @@ function renderizarFocos() {
     if (Estado.focoAtual) {
         let foco = DADOS_BRASIL.focosNacionais.find(f => f.id === Estado.focoAtual);
         html += `
-            <div class="cpi-alert" style="background:rgba(0, 156, 59, 0.2); border-color:var(--br-green);">
+            <div style="grid-column: 1 / -1;" class="cpi-alert" style="background:rgba(0, 156, 59, 0.2); border-color:var(--br-green);">
                 <h4 style="color:var(--br-green);">🎯 Em Andamento: ${foco.nome}</h4>
                 <p>Conclusão em ${Estado.turnosFocoRestantes} meses.</p>
-                <div class="progress-track"><div class="progress-fill" style="width:${100 - (Estado.turnosFocoRestantes / foco.tempo * 100)}%;"></div></div>
             </div>
         `;
     }
 
-    html += `<div class="grid-2" style="margin-top:20px;">`;
     DADOS_BRASIL.focosNacionais.forEach(foco => {
         let isConcluido = Estado.focosConcluidos.includes(foco.id);
         let isAtivo = Estado.focoAtual === foco.id;
@@ -339,14 +349,14 @@ function renderizarFocos() {
             : (isAtivo ? `<button class="btn-primary" disabled>Em Andamento</button>` : `<button class="btn-primary" onclick="window.iniciarFoco('${foco.id}')">Iniciar (${foco.custo} Pts)</button>`);
 
         html += `
-            <div class="card" style="border-top: 3px solid ${isConcluido ? 'var(--br-green)' : (isAtivo ? 'var(--br-yellow)' : 'var(--border)')}; opacity: ${isConcluido ? '0.6' : '1'};">
-                <h4 style="color:var(--text-main); margin-bottom:5px;">${foco.nome}</h4>
-                <p class="muted" style="font-size:0.85rem; margin-bottom:15px;">${foco.desc}</p>
+            <div class="card" style="border-left: 3px solid ${isConcluido ? 'var(--br-green)' : (isAtivo ? 'var(--br-yellow)' : 'var(--border)')}; opacity: ${isConcluido ? '0.6' : '1'}; padding:15px; margin-bottom:10px;">
+                <small class="muted" style="font-weight:bold;">${foco.ramo}</small>
+                <h4>${foco.nome}</h4>
+                <p class="muted" style="font-size:0.85rem; margin-bottom:10px;">${foco.desc}</p>
                 ${btnHtml}
             </div>
         `;
     });
-    html += `</div>`;
     el.innerHTML = html;
 }
 
@@ -361,53 +371,106 @@ function renderizarTecnologia() {
     const el = document.getElementById('tech-container');
     if (!el) return;
 
-    let html = `<div class="stat-row"><span class="label">Pontos de Pesquisa Disponíveis</span> <span class="value" style="color:var(--br-yellow); font-size:1.2rem;">${Estado.pontosPesquisa.toFixed(1)}</span></div>`;
+    let html = `
+        <div style="grid-column: 1 / -1; margin-bottom:20px;" class="capital-politico-box">
+            <span>Pontos de Pesquisa Gerados por Mês:</span>
+            <strong style="color:var(--br-yellow);">${Estado.pontosPesquisa.toFixed(1)} pts</strong>
+        </div>
+    `;
     
-    if (Estado.pesquisaAtual) {
-        let tech = DADOS_BRASIL.tecnologias.find(t => t.id === Estado.pesquisaAtual);
-        html += `
-            <div class="cpi-alert" style="background:rgba(46, 92, 240, 0.2); border-color:var(--br-blue-bright);">
-                <h4 style="color:var(--br-blue-bright);">🔬 Pesquisando: ${tech.nome}</h4>
-                <p>Progresso: ${Estado.pontosPesquisa.toFixed(1)} / ${tech.custo} pts</p>
-                <div class="progress-track"><div class="progress-fill" style="width:${(Estado.pontosPesquisa / tech.custo) * 100}%; background:var(--br-blue-bright);"></div></div>
-            </div>
-        `;
-    }
-
-    html += `<div class="grid-3" style="margin-top:20px;">`;
     DADOS_BRASIL.tecnologias.forEach(tech => {
         let isConcluido = Estado.tecnologiasDesbloqueadas.includes(tech.id);
         let isAtivo = Estado.pesquisaAtual === tech.id;
         
         let btnHtml = isConcluido 
             ? `<button class="btn-secondary" disabled>Desbloqueado</button>` 
-            : (isAtivo ? `<button class="btn-primary" disabled>Pesquisando...</button>` : `<button class="btn-secondary" onclick="window.iniciarPesquisa('${tech.id}')">Pesquisar</button>`);
+            : (isAtivo ? `<button class="btn-primary" disabled>Pesquisando...</button>` : `<button class="btn-secondary" onclick="window.pesquisarTech('${tech.id}')">Pesquisar (${tech.custo} pts)</button>`);
 
         html += `
-            <div class="card" style="border-left: 3px solid var(--br-blue-bright); opacity: ${isConcluido ? '0.5' : '1'};">
-                <small class="muted" style="text-transform:uppercase; font-weight:bold;">${tech.categoria}</small>
-                <h4 style="color:var(--text-main); margin-bottom:5px;">${tech.nome}</h4>
-                <p class="muted" style="font-size:0.8rem; margin-bottom:10px;">Custo: ${tech.custo} pts</p>
+            <div class="card" style="border-top: 3px solid var(--br-blue-bright); opacity: ${isConcluido ? '0.5' : '1'}; padding:15px; margin-bottom:10px;">
+                <small class="muted" style="font-weight:bold; color:var(--br-blue-bright);">${tech.categoria}</small>
+                <h4>${tech.nome}</h4>
                 ${btnHtml}
             </div>
         `;
     });
-    html += `</div>`;
     el.innerHTML = html;
 }
 
-window.iniciarPesquisa = function(id) {
+window.pesquisarTech = function(id) {
     const res = iniciarPesquisa(id);
     alert(res.msg);
     if(res.sucesso) { atualizarTUDO(); salvarJogo(); }
 };
 
-// ===== DIÁRIO =====
+// ===== DIPLOMACIA =====
+function renderizarDiplomacia() {
+    const el = document.getElementById('diplo-container');
+    if (!el) return;
+
+    let html = '';
+    Estado.paises.forEach(pais => {
+        let cor = pais.relacao > 60 ? 'var(--br-green)' : (pais.relacao < 30 ? 'var(--danger)' : 'var(--warning)');
+        html += `
+            <div class="card" style="padding:15px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                    <h4>${pais.nome}</h4>
+                    <strong style="color:${cor};">Relação: ${pais.relacao}/100</strong>
+                </div>
+                <p class="muted" style="font-size:0.8rem; margin-bottom:15px;">Ideologia: ${pais.ideologia} | Força Econômica: ${pais.forcaEconomica}</p>
+                
+                <div style="display:flex; gap:10px;">
+                    <button class="btn-secondary" onclick="window.melhorarRel('${pais.id}')">Aproximação Diplomática (20 CP)</button>
+                    <button class="btn-primary" onclick="window.acordoComercial('${pais.id}')">Acordo Comercial</button>
+                </div>
+            </div>
+        `;
+    });
+    el.innerHTML = html;
+}
+
+window.melhorarRel = function(id) {
+    const res = melhorarRelacao(id);
+    alert(res.msg);
+    if(res.sucesso) { atualizarTUDO(); salvarJogo(); }
+};
+
+window.acordoComercial = function(id) {
+    const res = fazerAcordoComercial(id);
+    alert(res.msg);
+    if(res.sucesso) { atualizarTUDO(); salvarJogo(); }
+};
+
+// ===== DIÁRIO E EVENTOS =====
 function renderizarDiario() {
     const log = document.getElementById('gov-log');
     if (log) log.innerHTML = Estado.logs.slice(0, 30).map(l => `<li>${l}</li>`).join('');
 }
 
-function abrirModalEvento(ev) {
-    // ... Lógica do modal já implementada anteriormente
+function renderizarDefesa() {
+    // Espaço reservado para as forças armadas
 }
+
+function abrirModalEvento(ev) {
+    let botoesHtml = ev.opcoes.map((op, i) => `<button class="btn-primary" onclick="window.resolverEventoUI(${i})" style="margin-top:10px;">${op.texto}</button>`).join('');
+    let modal = document.getElementById('modal-evento');
+    if (!modal) { modal = document.createElement('div'); modal.id = 'modal-evento'; document.body.appendChild(modal); }
+    
+    modal.innerHTML = `
+        <div class="evento-card">
+            <h2>⚠️ ${ev.titulo}</h2>
+            <p>${ev.desc}</p>
+            <div style="display:flex; flex-direction:column;">
+                ${botoesHtml}
+            </div>
+        </div>
+    `;
+    modal.style.display = 'flex';
+}
+
+window.resolverEventoUI = function(i) {
+    resolverEvento(i); // Chama a função do motor.js
+    document.getElementById('modal-evento').style.display = 'none';
+    atualizarTUDO();
+    salvarJogo();
+};
