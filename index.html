@@ -7,16 +7,42 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+
+  <!-- =========================================================
+       TELA 1 — POSSE PRESIDENCIAL (SETUP)
+       ========================================================= -->
   <section id="screen-setup" class="screen active">
     <div class="setup-container">
       <header class="setup-header">
-        <div class="badge-br">REPÚBLICA FEDERATIVA DO BRASIL • CENÁRIO 2026</div>
+        <div class="badge-br">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#fff" stroke-width="2"/><path d="M4 12h16M12 4v16" stroke="#fff" stroke-width="1.4" opacity="0.6"/></svg>
+          REPÚBLICA FEDERATIVA DO BRASIL • CENÁRIO 2026
+        </div>
         <h1>SOBERANIA <span>2026</span></h1>
         <p>Configure seu perfil presidencial, defina sua doutrina política e assuma o comando de Brasília.</p>
       </header>
+
       <form id="setup-form" class="setup-grid">
+
+        <!-- COLUNA ESQUERDA: PERFIL DO PRESIDENTE -->
         <div class="card">
-          <h2>1. Perfil do Presidente</h2>
+          <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 6.8L21 10l-5.5 4.3L17 21l-5-3.6L7 21l1.5-6.7L3 10l6.6-1.2L12 2z" fill="#ffdf00"/></svg>
+            Perfil do Presidente
+          </h2>
+
+          <div class="avatar-wrap">
+            <div class="avatar-ring">
+              <div>
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 12a5 5 0 100-10 5 5 0 000 10zM4 22c0-4.4 3.6-8 8-8s8 3.6 8 8" stroke="#64748b" stroke-width="1.6"/></svg>
+              </div>
+            </div>
+            <div class="avatar-meta">
+              <strong>Silhueta Presidencial</strong>
+              <small>Retrato oficial gerado após a posse</small>
+            </div>
+          </div>
+
           <div class="form-group">
             <label for="pres-name">Nome Completo</label>
             <input type="text" id="pres-name" placeholder="Ex: Saulo Santana" required />
@@ -65,8 +91,13 @@
             </div>
           </div>
         </div>
+
+        <!-- COLUNA DIREITA: PARTIDO & DOUTRINA -->
         <div class="card">
-          <h2>2. Partido & Doutrina</h2>
+          <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="4" y="10" width="16" height="10" rx="1.5" stroke="#ffdf00" stroke-width="1.6"/><path d="M4 10l8-6 8 6" stroke="#ffdf00" stroke-width="1.6"/></svg>
+            Partido & Doutrina
+          </h2>
           <div class="form-row">
             <div class="form-group">
               <label for="party-sigla">Sigla do Partido</label>
@@ -81,43 +112,74 @@
             <label for="party-name">Nome do Partido</label>
             <input type="text" id="party-name" placeholder="Ex: Partido Nacional Brasileiro" required />
           </div>
+
           <div class="form-group">
-            <label for="ideology-econ">Eixo Econômico: <span id="lbl-econ">Desenvolvimentismo Misto</span></label>
+            <label for="ideology-econ">Eixo Econômico: <span class="val" id="lbl-econ">Desenvolvimentismo Misto</span></label>
             <input type="range" id="ideology-econ" min="-2" max="2" value="0" />
             <div class="range-labels"><span>Estatista</span><span>Misto</span><span>Liberal</span></div>
           </div>
           <div class="form-group">
-            <label for="ideology-soc">Eixo Social & Institucional: <span id="lbl-soc">Pragmático</span></label>
+            <label for="ideology-soc">Eixo Social & Institucional: <span class="val" id="lbl-soc">Pragmático</span></label>
             <input type="range" id="ideology-soc" min="-2" max="2" value="0" />
             <div class="range-labels"><span>Progressista</span><span>Pragmático</span><span>Conservador</span></div>
           </div>
         </div>
+
         <div class="setup-footer">
-          <button type="submit" class="btn-primary">TOMAR POSSE EM BRASÍLIA ➔</button>
+          <button type="submit" class="btn-primary btn-hero">TOMAR POSSE EM BRASÍLIA ➔</button>
           <button type="button" id="btn-load-save" class="btn-secondary" style="display:none;">CONTINUAR MANDATO SALVO</button>
         </div>
       </form>
     </div>
   </section>
+
+  <!-- =========================================================
+       TELA 2 — PAINEL DE GOVERNO
+       ========================================================= -->
   <section id="screen-game" class="screen">
+
     <header class="topbar">
       <div class="gov-identity">
         <span id="hud-party-badge" class="party-tag">PNB</span>
         <div>
           <strong id="hud-pres-name">Presidente</strong>
-          <small id="hud-date">Janeiro de 2026 • Turno 1</small>
+          <small>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="#7c8da8" stroke-width="1.6"/><path d="M3 9h18M8 2v4M16 2v4" stroke="#7c8da8" stroke-width="1.6"/></svg>
+            <span id="hud-date">Janeiro de 2026 • Turno 1</span>
+          </small>
         </div>
       </div>
+
       <div class="kpi-strip">
-        <div class="kpi" title="Aprovação Popular"><span>Aprovação</span><strong id="kpi-approval">52%</strong></div>
-        <div class="kpi" title="Crescimento Anualizado do PIB"><span>PIB (a.a.)</span><strong id="kpi-gdp">+2,1%</strong></div>
-        <div class="kpi" title="Inflação Acumulada (IPCA)"><span>Inflação</span><strong id="kpi-inflation">4,5%</strong></div>
-        <div class="kpi" title="Taxa Básica de Juros"><span>Selic</span><strong id="kpi-selic">11,25%</strong></div>
-        <div class="kpi" title="Saldo Fiscal Mensal (R$ Bilhões)"><span>Caixa / Mês</span><strong id="kpi-budget">+R$ 4,2 bi</strong></div>
-        <div class="kpi" title="Apoio no Congresso Nacional"><span>Congresso</span><strong id="kpi-congress">48%</strong></div>
+        <div class="kpi" title="Aprovação Popular">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 17l5-5 4 4 8-9" stroke="#4ee88a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div><span>Aprovação</span><strong id="kpi-approval">52%</strong></div>
+        </div>
+        <div class="kpi" title="Crescimento Anualizado do PIB">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 20V10M10 20V4M16 20v-8M22 20V8" stroke="#ffdf00" stroke-width="2" stroke-linecap="round"/></svg>
+          <div><span>PIB (a.a.)</span><strong id="kpi-gdp">+2,1%</strong></div>
+        </div>
+        <div class="kpi" title="Inflação Acumulada (IPCA)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2c3 4-2 5-2 9a4 4 0 008 0c0-2-1-3-2-4 1 3-1 4-2 2-1-2 0-4-2-7z" fill="#dc6a2e"/></svg>
+          <div><span>Inflação</span><strong id="kpi-inflation">4,5%</strong></div>
+        </div>
+        <div class="kpi" title="Taxa Básica de Juros">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#2e9bf0" stroke-width="1.8"/><path d="M8 15l8-8M9 9h.01M15 15h.01" stroke="#2e9bf0" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <div><span>Selic</span><strong id="kpi-selic">11,25%</strong></div>
+        </div>
+        <div class="kpi" title="Saldo Fiscal Mensal (R$ Bilhões)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="7" width="20" height="12" rx="2" stroke="#4ee88a" stroke-width="1.8"/><circle cx="12" cy="13" r="2.4" stroke="#4ee88a" stroke-width="1.6"/></svg>
+          <div><span>Caixa / Mês</span><strong id="kpi-budget">+R$ 4,2 bi</strong></div>
+        </div>
+        <div class="kpi" title="Apoio no Congresso Nacional">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 10l8-6 8 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18" stroke="#2e5cf0" stroke-width="1.6"/></svg>
+          <div><span>Congresso</span><strong id="kpi-congress">48%</strong></div>
+        </div>
       </div>
+
       <button id="btn-next-turn" class="btn-turn">AVANÇAR MÊS ⏭</button>
     </header>
+
     <nav class="tabs">
       <button class="tab-btn active" data-tab="tab-mapa">🗺️ Território (27 UFs)</button>
       <button class="tab-btn" data-tab="tab-economia">📊 Economia & Orçamento</button>
@@ -125,51 +187,124 @@
       <button class="tab-btn" data-tab="tab-defesa">🛡️ Defesa & Geopolítica</button>
       <button class="tab-btn" data-tab="tab-diario">📰 Diário Oficial</button>
     </nav>
+
     <main class="game-content">
+
+      <!-- ABA: MAPA -->
       <div id="tab-mapa" class="tab-panel active">
         <div class="split-layout">
           <div class="card map-box">
             <div class="card-header-row">
-              <h3>Mapa Federativo do Brasil</h3>
+              <h3>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 20l-6-3V4l6 3 6-3 6 3v13l-6-3-6 3z" stroke="#ffdf00" stroke-width="1.6"/></svg>
+                Mapa Federativo do Brasil
+              </h3>
               <select id="map-filter">
                 <option value="approval">Filtro: Aprovação Popular</option>
                 <option value="gdp">Filtro: Força Econômica (PIB)</option>
                 <option value="infra">Filtro: Infraestrutura</option>
               </select>
             </div>
-            <div id="brazil-map-container" class="svg-wrapper"></div>
+
+            <div id="brazil-map-container" class="svg-wrapper">
+              <svg id="brazil-map-svg" viewBox="0 0 640 760" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa do Brasil">
+                <defs>
+                  <filter id="uf-glow" x="-40%" y="-40%" width="180%" height="180%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffdf00" flood-opacity="0.85"/>
+                  </filter>
+                </defs>
+                <path class="uf-outline" d="M 263.75,590.06 L 259.06,544.97 L 288.89,528.69 L 312.19,515.98 L 315.31,491.83 L 313.72,483.61 L 310.63,467.67 L 259.06,461.23 L 260.63,435.47 L 254.38,416.14 L 230.9,384.58 L 219.56,369.33 L 218.44,367.83 L 226.25,322.74 L 218.44,305.03 L 210.63,282.48 L 141.88,263.16 L 126.8,264.45 L 123.13,264.77 L 85.63,280.87 L 90.31,282.48 L 60.63,282.48 L 20.0,256.72 L 23.13,226.12 L 62.19,222.9 L 71.56,174.59 L 71.09,164.38 L 70.0,140.78 L 71.56,121.45 L 79.38,95.69 L 95.16,84.5 L 104.38,77.97 L 120.0,86.02 L 157.5,73.14 L 160.63,40.93 L 195.0,32.88 L 218.44,20.0 L 229.38,32.88 L 265.31,48.99 L 281.38,54.66 L 320.0,68.31 L 359.06,37.71 L 374.69,76.36 L 405.94,102.13 L 424.67,113.71 L 437.19,121.45 L 463.75,134.33 L 471.56,145.61 L 495.0,152.05 L 499.69,152.05 L 523.12,152.05 L 562.19,164.93 L 574.14,171.09 L 609.06,189.09 L 614.39,204.0 L 620.0,219.68 L 618.44,234.17 L 618.11,238.88 L 616.88,256.72 L 598.41,277.11 L 595.0,280.87 L 584.06,313.08 L 562.19,314.69 L 561.46,319.94 L 556.13,358.43 L 555.94,359.78 L 552.81,393.6 L 538.75,411.31 L 534.06,432.25 L 525.37,454.0 L 523.12,459.62 L 507.5,474.11 L 463.75,482.17 L 449.69,487.0 L 440.31,490.22 L 411.74,511.63 L 405.94,515.98 L 404.38,527.26 L 393.44,565.9 L 382.5,588.45 L 380.93,590.29 L 348.12,628.71 L 312.19,604.55 L 295.0,591.67 L 263.75,590.06 Z" />
+                <g id="uf-layer">
+                  <path id="BR-AC" class="uf-path" data-uf="AC" d="M 126.8,264.45 L 123.13,264.77 L 85.63,280.87 L 90.31,282.48 L 60.63,282.48 L 20.0,256.72 L 23.13,226.12 L 62.19,222.9 L 71.56,174.59 L 71.09,164.38 L 134.07,239.07 L 126.8,264.45 Z"><title>Acre</title></path>
+                  <path id="BR-AM" class="uf-path" data-uf="AM" d="M 134.07,239.07 L 71.09,164.38 L 70.0,140.78 L 71.56,121.45 L 79.38,95.69 L 95.16,84.5 L 249.01,157.99 L 251.21,209.34 L 134.07,239.07 Z"><title>Amazonas</title></path>
+                  <path id="BR-RR" class="uf-path" data-uf="RR" d="M 95.16,84.5 L 104.38,77.97 L 120.0,86.02 L 157.5,73.14 L 160.63,40.93 L 195.0,32.88 L 218.44,20.0 L 229.38,32.88 L 265.31,48.99 L 281.38,54.66 L 278.01,116.72 L 249.01,157.99 L 95.16,84.5 Z"><title>Roraima</title></path>
+                  <path id="BR-RO" class="uf-path" data-uf="RO" d="M 134.07,239.07 L 251.21,209.34 L 260.85,223.09 L 219.56,369.33 L 218.44,367.83 L 226.25,322.74 L 218.44,305.03 L 210.63,282.48 L 141.88,263.16 L 126.8,264.45 L 134.07,239.07 Z"><title>Rondônia</title></path>
+                  <path id="BR-PA" class="uf-path" data-uf="PA" d="M 393.83,206.98 L 337.59,247.91 L 260.85,223.09 L 251.21,209.34 L 249.01,157.99 L 278.01,116.72 L 404.81,132.38 L 393.83,206.98 Z"><title>Pará</title></path>
+                  <path id="BR-AP" class="uf-path" data-uf="AP" d="M 404.81,132.38 L 278.01,116.72 L 281.38,54.66 L 320.0,68.31 L 359.06,37.71 L 374.69,76.36 L 405.94,102.13 L 424.67,113.71 L 404.81,132.38 Z"><title>Amapá</title></path>
+                  <path id="BR-TO" class="uf-path" data-uf="TO" d="M 469.59,273.74 L 454.26,312.42 L 396.63,313.38 L 361.01,304.74 L 337.59,247.91 L 393.83,206.98 L 451.41,234.92 L 469.59,273.74 Z"><title>Tocantins</title></path>
+                  <path id="BR-MA" class="uf-path" data-uf="MA" d="M 451.41,234.92 L 393.83,206.98 L 404.81,132.38 L 424.67,113.71 L 437.19,121.45 L 463.75,134.33 L 471.56,145.61 L 495.0,152.05 L 499.69,152.05 L 499.69,178.7 L 451.41,234.92 Z"><title>Maranhão</title></path>
+                  <path id="BR-PI" class="uf-path" data-uf="PI" d="M 538.63,224.04 L 530.31,261.95 L 469.59,273.74 L 451.41,234.92 L 499.69,178.7 L 538.63,224.04 Z"><title>Piauí</title></path>
+                  <path id="BR-CE" class="uf-path" data-uf="CE" d="M 561.22,213.4 L 538.63,224.04 L 499.69,178.7 L 499.69,152.05 L 523.12,152.05 L 562.19,164.93 L 574.14,171.09 L 561.22,213.4 Z"><title>Ceará</title></path>
+                  <path id="BR-RN" class="uf-path" data-uf="RN" d="M 574.14,171.09 L 609.06,189.09 L 614.39,204.0 L 565.51,214.94 L 561.22,213.4 L 574.14,171.09 Z"><title>Rio Grande do Norte</title></path>
+                  <path id="BR-PB" class="uf-path" data-uf="PB" d="M 614.39,204.0 L 620.0,219.68 L 618.44,234.17 L 618.11,238.88 L 593.16,239.85 L 565.51,214.94 L 614.39,204.0 Z"><title>Paraíba</title></path>
+                  <path id="BR-PE" class="uf-path" data-uf="PE" d="M 561.22,213.4 L 565.51,214.94 L 593.16,239.85 L 577.66,258.99 L 537.38,268.29 L 530.31,261.95 L 538.63,224.04 L 561.22,213.4 Z"><title>Pernambuco</title></path>
+                  <path id="BR-AL" class="uf-path" data-uf="AL" d="M 577.66,258.99 L 593.16,239.85 L 618.11,238.88 L 616.88,256.72 L 598.41,277.11 L 577.66,258.99 Z"><title>Alagoas</title></path>
+                  <path id="BR-SE" class="uf-path" data-uf="SE" d="M 598.41,277.11 L 595.0,280.87 L 584.06,313.08 L 562.19,314.69 L 561.46,319.94 L 537.38,268.29 L 577.66,258.99 L 598.41,277.11 Z"><title>Sergipe</title></path>
+                  <path id="BR-BA" class="uf-path" data-uf="BA" d="M 537.38,268.29 L 561.46,319.94 L 556.13,358.43 L 511.73,364.58 L 471.65,345.14 L 454.26,312.42 L 469.59,273.74 L 530.31,261.95 L 537.38,268.29 Z"><title>Bahia</title></path>
+                  <path id="BR-MT" class="uf-path" data-uf="MT" d="M 260.85,223.09 L 337.59,247.91 L 361.01,304.74 L 326.22,372.25 L 230.9,384.58 L 219.56,369.33 L 260.85,223.09 Z"><title>Mato Grosso</title></path>
+                  <path id="BR-MS" class="uf-path" data-uf="MS" d="M 326.22,372.25 L 370.07,419.52 L 359.5,450.3 L 313.72,483.61 L 310.63,467.67 L 259.06,461.23 L 260.63,435.47 L 254.38,416.14 L 230.9,384.58 L 326.22,372.25 Z"><title>Mato Grosso do Sul</title></path>
+                  <path id="BR-GO" class="uf-path" data-uf="GO" d="M 326.22,372.25 L 361.01,304.74 L 396.63,313.38 L 409.54,413.63 L 370.07,419.52 L 326.22,372.25 Z"><title>Goiás</title></path>
+                  <path id="BR-DF" class="uf-path" data-uf="DF" d="M 409.54,413.63 L 396.63,313.38 L 454.26,312.42 L 471.65,345.14 L 415.19,414.12 L 409.54,413.63 Z"><title>Distrito Federal</title></path>
+                  <path id="BR-MG" class="uf-path" data-uf="MG" d="M 415.19,414.12 L 471.65,345.14 L 511.73,364.58 L 495.38,428.02 L 448.16,446.11 L 415.19,414.12 Z"><title>Minas Gerais</title></path>
+                  <path id="BR-ES" class="uf-path" data-uf="ES" d="M 556.13,358.43 L 555.94,359.78 L 552.81,393.6 L 538.75,411.31 L 534.06,432.25 L 525.37,454.0 L 495.38,428.02 L 511.73,364.58 L 556.13,358.43 Z"><title>Espírito Santo</title></path>
+                  <path id="BR-RJ" class="uf-path" data-uf="RJ" d="M 448.16,446.11 L 495.38,428.02 L 525.37,454.0 L 523.12,459.62 L 507.5,474.11 L 463.75,482.17 L 449.69,487.0 L 448.16,446.11 Z"><title>Rio de Janeiro</title></path>
+                  <path id="BR-SP" class="uf-path" data-uf="SP" d="M 359.5,450.3 L 370.07,419.52 L 409.54,413.63 L 415.19,414.12 L 448.16,446.11 L 449.69,487.0 L 440.31,490.22 L 411.74,511.63 L 398.98,507.77 L 359.5,450.3 Z"><title>São Paulo</title></path>
+                  <path id="BR-PR" class="uf-path" data-uf="PR" d="M 335.16,540.94 L 288.89,528.69 L 312.19,515.98 L 315.31,491.83 L 313.72,483.61 L 359.5,450.3 L 398.98,507.77 L 335.16,540.94 Z"><title>Paraná</title></path>
+                  <path id="BR-SC" class="uf-path" data-uf="SC" d="M 335.16,540.94 L 398.98,507.77 L 411.74,511.63 L 405.94,515.98 L 404.38,527.26 L 393.44,565.9 L 382.5,588.45 L 380.93,590.29 L 335.16,540.94 Z"><title>Santa Catarina</title></path>
+                  <path id="BR-RS" class="uf-path" data-uf="RS" d="M 335.16,540.94 L 380.93,590.29 L 348.12,628.71 L 312.19,604.55 L 295.0,591.67 L 263.75,590.06 L 259.06,544.97 L 288.89,528.69 L 335.16,540.94 Z"><title>Rio Grande do Sul</title></path>
+                </g>
+              </svg>
+            </div>
+
+            <div class="map-legend">
+              <span><span class="dot" style="background:#b91c1c"></span>Crítico</span>
+              <span><span class="dot" style="background:#dc6a2e"></span>Baixo</span>
+              <span><span class="dot" style="background:#d4a017"></span>Médio</span>
+              <span><span class="dot" style="background:#3f9142"></span>Bom</span>
+              <span><span class="dot" style="background:#00c94a"></span>Ótimo</span>
+            </div>
           </div>
+
           <div class="card state-inspector" id="state-details">
             <h3>Selecione um Estado no Mapa</h3>
             <p class="muted">Clique em qualquer unidade federativa para inspecionar PIB local, aprovação do governo, infraestrutura e realizar investimentos diretos.</p>
           </div>
         </div>
       </div>
+
+      <!-- ABA: ECONOMIA -->
       <div id="tab-economia" class="tab-panel">
         <div class="grid-2" id="economy-controls"></div>
       </div>
+
+      <!-- ABA: CONGRESSO -->
       <div id="tab-congresso" class="tab-panel">
         <div class="card">
-          <h3>Câmara dos Deputados & Senado Federal</h3>
-          <p class="muted">A articulação com as bancadas e a pauta de leis serão ativadas na v0.2.</p>
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 10l8-6 8 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18" stroke="#ffdf00" stroke-width="1.6"/></svg>
+            Câmara dos Deputados & Senado Federal
+          </h3>
+          <p class="muted">Articule leis, monitore grupos de interesse e administre crises políticas.</p>
           <div id="congress-benches"></div>
         </div>
       </div>
+
+      <!-- ABA: DEFESA -->
       <div id="tab-defesa" class="tab-panel">
         <div class="card">
-          <h3>Ministério da Defesa & Relações Exteriores</h3>
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" stroke="#2e5cf0" stroke-width="1.6"/></svg>
+            Ministério da Defesa & Relações Exteriores
+          </h3>
           <p class="muted">Controle das Forças Armadas, indústria bélica e blocos (BRICS, Mercosul, EUA, UE).</p>
           <div id="defense-overview"></div>
         </div>
       </div>
+
+      <!-- ABA: DIÁRIO -->
       <div id="tab-diario" class="tab-panel">
         <div class="card">
-          <h3>Histórico de Atos do Governo</h3>
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3z" stroke="#ffdf00" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#ffdf00" stroke-width="1.2"/></svg>
+            Histórico de Atos do Governo
+          </h3>
           <ul id="gov-log" class="log-list"></ul>
         </div>
       </div>
+
     </main>
   </section>
+
   <script src="dados.js"></script>
   <script src="motor.js"></script>
   <script src="ui.js"></script>
