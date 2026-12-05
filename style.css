@@ -1,698 +1,305 @@
-/* =================================================================
-   SOBERANIA 2026 — FOLHA DE ESTILOS (v0.4 — REFORMA VISUAL "PREMIUM")
-   Tema: Grand Strategy (HoI4/Victoria 3) + paleta Brasil.
-   100% CSS puro, sem frameworks, sem fontes externas (jogo offline).
-   ================================================================= */
-
-/* -----------------------------------------------------------------
-   1. TOKENS DE DESIGN
-   Os nomes das variáveis de cor usadas pelo ui.js em estilos inline
-   (--br-green, --danger, --warning, --bg-dark etc.) foram mantidos
-   de propósito — não altere os NOMES, só os valores, ou o JS quebra.
-   ----------------------------------------------------------------- */
-:root {
-  /* fundos (escala de profundidade) */
-  --bg-void: #06090f;
-  --bg-dark: #0a0e17;
-  --bg-dark-2: #0d1320;
-  --bg-panel: #0f1622;
-  --bg-card: #141c2b;
-  --bg-card-2: #19243791;
-  --bg-input: #0b111c;
-
-  /* bordas e texto */
-  --border: #26354e;
-  --border-soft: #1b2434;
-  --border-bright: #3a4e70;
-  --text-main: #f1f5f9;
-  --text-muted: #7c8da8;
-  --text-dim: #4d5e78;
-
-  /* paleta Brasil */
-  --br-green: #009c3b;
-  --br-green-hover: #00c94a;
-  --br-green-rgb: 0, 156, 59;
-  --br-yellow: #ffdf00;
-  --br-yellow-rgb: 255, 223, 0;
-  --br-blue: #002776;
-  --br-blue-bright: #2e5cf0;
-  --br-blue-rgb: 46, 92, 240;
-
-  /* estados / alertas */
-  --danger: #dc2626;
-  --danger-rgb: 220, 38, 38;
-  --warning: #e6a23c;
-  --warning-rgb: 230, 162, 60;
-  --info: #2e9bf0;
-
-  /* geometria */
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --gap: 1.25rem;
-
-  /* sombras e glow */
-  --shadow-card: 0 12px 32px -14px rgba(0, 0, 0, 0.65), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
-  --shadow-pop: 0 20px 60px -20px rgba(0, 0, 0, 0.8);
-  --glow-green: 0 0 18px rgba(var(--br-green-rgb), 0.45);
-  --glow-yellow: 0 0 22px rgba(var(--br-yellow-rgb), 0.4);
-  --glow-danger: 0 0 18px rgba(var(--danger-rgb), 0.45);
-
-  /* tipografia (apenas fontes de sistema — jogo roda offline) */
-  --font-display: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
-  --font-mono: 'Cascadia Code', 'SF Mono', Consolas, 'Courier New', monospace;
-}
-
-/* -----------------------------------------------------------------
-   2. RESET & BASE
-   ----------------------------------------------------------------- */
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font-display); }
-
-html { scroll-behavior: smooth; }
-
-body {
-  background:
-    radial-gradient(ellipse 900px 500px at 15% -10%, rgba(var(--br-green-rgb), 0.10), transparent 60%),
-    radial-gradient(ellipse 900px 600px at 110% 10%, rgba(var(--br-blue-rgb), 0.16), transparent 55%),
-    linear-gradient(160deg, var(--bg-dark) 0%, var(--bg-dark-2) 55%, var(--bg-void) 100%);
-  background-attachment: fixed;
-  color: var(--text-main);
-  min-height: 100vh;
-  line-height: 1.45;
-}
-
-::selection { background: rgba(var(--br-yellow-rgb), 0.35); color: #fff; }
-
-/* scrollbar discreta, estilo "painel" */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: var(--bg-dark); }
-::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 10px; border: 2px solid var(--bg-dark); }
-::-webkit-scrollbar-thumb:hover { background: var(--br-green); }
-
-.screen { display: none; }
-.screen.active { display: block; animation: fadeIn 0.35s ease; }
-
-@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 0px rgba(var(--danger-rgb), 0.0); }
-  50% { box-shadow: 0 0 24px rgba(var(--danger-rgb), 0.55); }
-}
-@keyframes pulseBorder {
-  0%, 100% { border-color: var(--border-bright); }
-  50% { border-color: var(--br-yellow); }
-}
-@keyframes popIn {
-  from { opacity: 0; transform: scale(0.92) translateY(10px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-@keyframes shimmer {
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
-}
-
-/* -----------------------------------------------------------------
-   3. UTILITÁRIOS DE CARD / PAINEL (usados em todo o jogo)
-   ----------------------------------------------------------------- */
-.card {
-  position: relative;
-  background: linear-gradient(165deg, var(--bg-card) 0%, var(--bg-panel) 100%);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.4rem;
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-/* barra superior em gradiente Brasil — assinatura visual do jogo */
-.card::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--br-green), var(--br-yellow), var(--br-blue-bright));
-  opacity: 0.85;
-}
-
-.card h2, .card h3 {
-  margin-bottom: 1rem;
-  font-size: 1.1rem;
-  color: var(--br-yellow);
-  letter-spacing: 0.3px;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.card h2 svg, .card h3 svg { flex-shrink: 0; filter: drop-shadow(0 0 4px rgba(var(--br-yellow-rgb), 0.5)); }
-
-.muted { color: var(--text-muted); font-size: 0.9rem; line-height: 1.6; }
-
-.tag-pill {
-  display: inline-block;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  background: rgba(var(--br-green-rgb), 0.16);
-  color: #4ee88a;
-  border: 1px solid rgba(var(--br-green-rgb), 0.4);
-}
-
-/* barra de progresso genérica (infra, satisfação, etc.) */
-.progress-track {
-  width: 100%;
-  height: 8px;
-  background: var(--bg-input);
-  border-radius: 999px;
-  overflow: hidden;
-  border: 1px solid var(--border-soft);
-  margin-top: 0.35rem;
-}
-.progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.4s ease;
-  background: linear-gradient(90deg, var(--br-green), var(--br-green-hover));
-}
-.progress-fill.is-warning { background: linear-gradient(90deg, #b8781f, var(--warning)); }
-.progress-fill.is-danger { background: linear-gradient(90deg, #8f1d1d, var(--danger)); }
-
-.stat-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px dashed var(--border-soft);
-  font-size: 0.9rem;
-}
-.stat-row:last-child { border-bottom: none; }
-.stat-row span.label { color: var(--text-muted); }
-.stat-row span.value { font-family: var(--font-mono); font-weight: 600; }
-
-/* -----------------------------------------------------------------
-   4. BOTÕES
-   ----------------------------------------------------------------- */
-.btn-primary {
-  background: linear-gradient(135deg, var(--br-green) 0%, #00c94a 100%);
-  color: #fff;
-  border: none;
-  padding: 0.85rem 1.75rem;
-  font-size: 0.95rem;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
-  box-shadow: 0 6px 18px -8px rgba(var(--br-green-rgb), 0.55);
-}
-.btn-primary:hover { filter: brightness(1.12); transform: translateY(-2px); box-shadow: 0 10px 24px -8px rgba(var(--br-green-rgb), 0.7); }
-.btn-primary:active { transform: translateY(0); }
-
-.btn-secondary {
-  background: var(--bg-panel);
-  color: var(--text-main);
-  border: 1px solid var(--border-bright);
-  padding: 0.85rem 1.5rem;
-  font-size: 0.92rem;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.btn-secondary:hover { border-color: var(--br-yellow); background: #15202f; }
-
-.btn-danger {
-  background: linear-gradient(135deg, #9c1515, var(--danger));
-  color: #fff; border: none; font-weight: 700;
-  padding: 0.7rem 1.1rem; border-radius: var(--radius-sm); cursor: pointer;
-  box-shadow: 0 6px 18px -8px rgba(var(--danger-rgb), 0.55);
-  transition: transform 0.15s ease, filter 0.15s ease;
-}
-.btn-danger:hover { filter: brightness(1.1); transform: translateY(-2px); }
-
-.cost-badge {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 6px;
-  background: rgba(var(--br-yellow-rgb), 0.15);
-  color: var(--br-yellow);
-  margin-left: 0.5rem;
-  border: 1px solid rgba(var(--br-yellow-rgb), 0.3);
-}
-
-/* -----------------------------------------------------------------
-   5. TELA DE SETUP (POSSE PRESIDENCIAL)
-   ----------------------------------------------------------------- */
-.setup-container { max-width: 1040px; margin: 0 auto; padding: 2.5rem 1.25rem 3.5rem; }
-
-.setup-header { text-align: center; margin-bottom: 2.25rem; }
-
-.badge-br {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: linear-gradient(90deg, var(--br-green), var(--br-blue-bright));
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 1.4px;
-  padding: 0.4rem 1rem;
-  border-radius: 999px;
-  margin-bottom: 1rem;
-  box-shadow: var(--glow-green);
-}
-
-.setup-header h1 {
-  font-size: clamp(2rem, 5vw, 3rem);
-  letter-spacing: 2px;
-  font-weight: 800;
-  text-shadow: 0 0 30px rgba(var(--br-green-rgb), 0.35);
-}
-.setup-header h1 span {
-  color: var(--br-yellow);
-  text-shadow: 0 0 24px rgba(var(--br-yellow-rgb), 0.55);
-}
-.setup-header p { color: var(--text-muted); margin-top: 0.6rem; font-size: 1rem; }
-
-.setup-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gap);
-  align-items: start;
-}
-
-.avatar-wrap {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-}
-.avatar-ring {
-  width: 72px; height: 72px;
-  border-radius: 50%;
-  padding: 3px;
-  background: conic-gradient(var(--br-green), var(--br-yellow), var(--br-blue-bright), var(--br-green));
-  flex-shrink: 0;
-  box-shadow: var(--glow-yellow);
-}
-.avatar-ring > div {
-  width: 100%; height: 100%;
-  border-radius: 50%;
-  background: var(--bg-input);
-  display: flex; align-items: center; justify-content: center;
-}
-.avatar-ring svg { width: 60%; height: 60%; opacity: 0.85; }
-.avatar-meta strong { display: block; font-size: 1.05rem; }
-.avatar-meta small { color: var(--text-muted); }
-
-.form-group { margin-bottom: 1.05rem; }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-
-label {
-  display: block;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  margin-bottom: 0.4rem;
-  letter-spacing: 0.2px;
-  text-transform: uppercase;
-  font-weight: 600;
-}
-label span.val { color: var(--br-yellow); font-weight: 700; text-transform: none; }
-
-input[type="text"], input[type="number"], select {
-  width: 100%;
-  padding: 0.7rem 0.85rem;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
-  font-size: 0.95rem;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-input[type="text"]:focus, input[type="number"]:focus, select:focus {
-  outline: none;
-  border-color: var(--br-green);
-  box-shadow: 0 0 0 3px rgba(var(--br-green-rgb), 0.2);
-}
-
-input[type="color"] {
-  width: 100%; height: 42px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input);
-  cursor: pointer;
-  padding: 3px;
-}
-
-/* sliders premium */
-input[type="range"] {
-  width: 100%;
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--border-bright), var(--border-bright));
-  outline: none;
-  margin: 0.6rem 0 0.3rem;
-}
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 20px; height: 20px;
-  border-radius: 50%;
-  background: var(--br-yellow);
-  box-shadow: 0 0 0 4px rgba(var(--br-yellow-rgb), 0.2), 0 2px 8px rgba(0,0,0,0.5);
-  cursor: pointer;
-  border: 2px solid #3a2f00;
-  transition: box-shadow 0.15s ease;
-}
-input[type="range"]::-webkit-slider-thumb:hover { box-shadow: 0 0 0 7px rgba(var(--br-yellow-rgb), 0.28), 0 2px 8px rgba(0,0,0,0.5); }
-input[type="range"]::-moz-range-thumb {
-  width: 20px; height: 20px; border-radius: 50%;
-  background: var(--br-yellow); border: 2px solid #3a2f00; cursor: pointer;
-}
-
-.range-labels {
-  display: flex; justify-content: space-between;
-  font-size: 0.72rem; color: var(--text-muted);
-  text-transform: uppercase; letter-spacing: 0.3px;
-}
-.range-labels span:first-child { color: #ff8a65; }
-.range-labels span:last-child { color: #64b5f6; }
-
-.setup-footer {
-  grid-column: 1 / -1;
-  display: flex; gap: 1rem; justify-content: center;
-  margin-top: 0.75rem; flex-wrap: wrap;
-}
-
-.btn-primary.btn-hero {
-  padding: 1.15rem 3rem;
-  font-size: 1.05rem;
-  border-radius: var(--radius-md);
-  box-shadow: 0 10px 34px -10px rgba(var(--br-green-rgb), 0.65), var(--glow-yellow);
-  position: relative;
-}
-.btn-primary.btn-hero:hover { box-shadow: 0 14px 40px -8px rgba(var(--br-green-rgb), 0.8), var(--glow-yellow); }
-
-/* -----------------------------------------------------------------
-   6. HUD / TOPBAR DO JOGO
-   ----------------------------------------------------------------- */
-.topbar {
-  background: linear-gradient(180deg, var(--bg-panel), var(--bg-dark));
-  border-bottom: 1px solid var(--border);
-  padding: 0.8rem 1.4rem;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 1rem;
-  position: relative;
-}
-.topbar::after {
-  content: "";
-  position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
-  background: linear-gradient(90deg, var(--br-green), var(--br-yellow), var(--br-blue-bright));
-  opacity: 0.6;
-}
-
-.gov-identity { display: flex; align-items: center; gap: 0.85rem; }
-.party-tag {
-  background: var(--br-green);
-  color: #fff; font-weight: 800;
-  padding: 0.45rem 0.75rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.82rem;
-  letter-spacing: 0.5px;
-  box-shadow: var(--glow-green);
-}
-.gov-identity strong { font-size: 1rem; }
-.gov-identity small { display: flex; align-items: center; gap: 0.3rem; color: var(--text-muted); font-size: 0.78rem; }
-
-.kpi-strip { display: flex; flex-wrap: wrap; gap: 0.65rem; }
-.kpi {
-  display: flex; align-items: center; gap: 0.55rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--br-green);
-  padding: 0.5rem 0.85rem;
-  border-radius: var(--radius-sm);
-  min-width: 92px;
-  transition: border-color 0.2s ease, transform 0.15s ease;
-}
-.kpi:hover { transform: translateY(-2px); border-color: var(--border-bright); }
-.kpi svg { flex-shrink: 0; opacity: 0.9; }
-.kpi span { display: block; font-size: 0.66rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
-.kpi strong { font-size: 0.98rem; font-family: var(--font-mono); color: var(--text-main); }
-
-.btn-turn {
-  background: linear-gradient(135deg, var(--br-yellow), #e6c400);
-  color: #1a1400;
-  border: none;
-  padding: 0.8rem 1.4rem;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  box-shadow: var(--glow-yellow);
-  transition: filter 0.15s ease, transform 0.15s ease;
-  animation: pulseGlow 3.5s ease-in-out infinite;
-  animation-name: none;
-}
-.btn-turn:hover { filter: brightness(1.08); transform: translateY(-2px) scale(1.02); }
-.btn-turn:active { transform: translateY(0) scale(1); }
-
-/* -----------------------------------------------------------------
-   7. ABAS
-   ----------------------------------------------------------------- */
-.tabs {
-  display: flex; overflow-x: auto;
-  background: var(--bg-void);
-  border-bottom: 1px solid var(--border);
-  padding: 0 1rem;
-  scrollbar-width: thin;
-}
-.tab-btn {
-  background: transparent; border: none;
-  border-bottom: 3px solid transparent;
-  color: var(--text-muted);
-  padding: 0.9rem 1.1rem;
-  font-size: 0.88rem; font-weight: 600;
-  cursor: pointer; white-space: nowrap;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-.tab-btn:hover { color: var(--text-main); }
-.tab-btn.active {
-  color: var(--br-yellow);
-  border-bottom-color: var(--br-yellow);
-  text-shadow: 0 0 12px rgba(var(--br-yellow-rgb), 0.5);
-}
-
-.game-content { max-width: 1320px; margin: 0 auto; padding: 1.4rem; }
-.tab-panel { display: none; }
-.tab-panel.active { display: block; animation: fadeIn 0.3s ease; }
-
-.split-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--gap); align-items: start; }
-.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--gap); }
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; }
-
-.card-header-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
-.card-header-row h3 { margin-bottom: 0; }
-.card-header-row select { width: auto; }
-
-/* -----------------------------------------------------------------
-   8. MAPA DO BRASIL (SVG REAL — 27 UFs)
-   ----------------------------------------------------------------- */
-.svg-wrapper {
-  width: 100%; min-height: 420px;
-  display: flex; align-items: center; justify-content: center;
-  background:
-    radial-gradient(ellipse at 50% 20%, rgba(var(--br-blue-rgb), 0.14), transparent 60%),
-    var(--bg-void);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-soft);
-  padding: 1rem;
-  position: relative;
-}
-
-#brazil-map-svg { width: 100%; max-height: 560px; height: auto; }
-
-.uf-outline {
-  fill: none;
-  stroke: var(--br-yellow);
-  stroke-width: 2;
-  opacity: 0.25;
-}
-
-.uf-path {
-  fill: #2c3e5c; /* cor neutra padrão antes de colorir por filtro */
-  stroke: var(--bg-void);
-  stroke-width: 1.4;
-  cursor: pointer;
-  transition: fill 0.35s ease, filter 0.15s ease, stroke 0.15s ease;
-}
-.uf-path:hover {
-  filter: brightness(1.3) drop-shadow(0 0 6px rgba(var(--br-yellow-rgb), 0.6));
-  stroke: var(--br-yellow);
-  stroke-width: 2;
-}
-.uf-path.is-selected {
-  stroke: #fff;
-  stroke-width: 2.4;
-  filter: brightness(1.15) drop-shadow(0 0 10px rgba(255,255,255,0.5));
-}
-
-/* cores por faixa de valor (aplicadas via classe no JS) */
-.uf-path.nivel-critico { fill: #b91c1c; }
-.uf-path.nivel-baixo   { fill: #dc6a2e; }
-.uf-path.nivel-medio   { fill: #d4a017; }
-.uf-path.nivel-bom     { fill: #3f9142; }
-.uf-path.nivel-otimo   { fill: #00c94a; }
-
-.map-legend {
-  display: flex; flex-wrap: wrap; gap: 0.75rem;
-  margin-top: 0.9rem; font-size: 0.74rem; color: var(--text-muted);
-  align-items: center;
-}
-.map-legend .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 0.35rem; }
-
-.map-box .svg-wrapper { position: relative; }
-
-/* inspetor de estado */
-.state-inspector h3 { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.state-inspector .uf-chip {
-  font-family: var(--font-mono);
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  padding: 0.1rem 0.5rem;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-.invest-actions { display: flex; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap; }
-.invest-actions .btn-primary { padding: 0.6rem 0.9rem; font-size: 0.82rem; }
-.invest-actions .btn-primary.alt { background: linear-gradient(135deg, var(--br-blue-bright), #1a3ab0); box-shadow: 0 6px 18px -8px rgba(var(--br-blue-rgb), 0.55); }
-
-/* -----------------------------------------------------------------
-   9. ECONOMIA
-   ----------------------------------------------------------------- */
-.econ-sector-row { display: flex; align-items: center; justify-content: space-between; padding: 0.45rem 0; border-bottom: 1px dashed var(--border-soft); }
-.econ-sector-row:last-child { border-bottom: none; }
-.econ-sector-row .ico { font-size: 1.1rem; margin-right: 0.5rem; }
-.econ-sector-row .val { font-family: var(--font-mono); font-weight: 700; }
-
-.slider-card .form-group { margin-bottom: 1.1rem; }
-.slider-card label { display: flex; justify-content: space-between; text-transform: none; font-size: 0.85rem; }
-.slider-card label .val { color: var(--br-yellow); font-family: var(--font-mono); }
-
-/* -----------------------------------------------------------------
-   10. CONGRESSO & GRUPOS DE INTERESSE
-   ----------------------------------------------------------------- */
-.capital-politico-box {
-  display: flex; align-items: center; justify-content: space-between;
-  background: var(--bg-input); border: 1px solid var(--border);
-  border-radius: var(--radius-sm); padding: 0.8rem 1rem; margin-bottom: 1.1rem;
-}
-.capital-politico-box strong { font-family: var(--font-mono); color: var(--br-yellow); font-size: 1.1rem; }
-
-.ig-card {
-  background: var(--bg-card-2);
-  padding: 0.85rem 0.95rem;
-  border-radius: var(--radius-sm);
-  border-left: 4px solid var(--br-green);
-  border-top: 1px solid var(--border-soft);
-  transition: transform 0.15s ease;
-}
-.ig-card:hover { transform: translateY(-2px); }
-.ig-card strong { font-size: 0.92rem; }
-.ig-card small { color: var(--text-muted); display: block; margin-top: 0.1rem; font-size: 0.76rem; }
-
-.leis-actions { display: flex; gap: 0.7rem; flex-wrap: wrap; margin-top: 1.4rem; }
-
-.cpi-alert {
-  margin-top: 1.4rem; padding: 1rem 1.1rem;
-  background: rgba(var(--danger-rgb), 0.14);
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-md);
-  animation: pulseGlow 2.4s ease-in-out infinite;
-}
-.cpi-alert h4 { color: var(--danger); margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem; }
-.cpi-alert p { font-size: 0.86rem; margin-bottom: 0.8rem; color: var(--text-main); opacity: 0.9; }
-
-/* -----------------------------------------------------------------
-   11. DEFESA
-   ----------------------------------------------------------------- */
-.defense-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
-.defense-stat {
-  background: var(--bg-card-2);
-  border: 1px solid var(--border-soft);
-  border-left: 3px solid var(--br-blue-bright);
-  border-radius: var(--radius-sm);
-  padding: 0.8rem 0.95rem;
-}
-.defense-stat strong { display: block; font-size: 1.05rem; font-family: var(--font-mono); }
-.defense-stat span { color: var(--text-muted); font-size: 0.76rem; text-transform: uppercase; }
-
-.diplo-row { display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0; border-bottom: 1px dashed var(--border-soft); font-size: 0.88rem; }
-.diplo-row:last-child { border-bottom: none; }
-
-/* -----------------------------------------------------------------
-   12. DIÁRIO OFICIAL
-   ----------------------------------------------------------------- */
-.log-list { list-style: none; display: flex; flex-direction: column; gap: 0.6rem; }
-.log-list li {
-  background: var(--bg-card-2);
-  border-left: 3px solid var(--br-green);
-  padding: 0.7rem 0.9rem;
-  border-radius: 6px;
-  font-size: 0.88rem;
-  position: relative;
-}
-.log-list li:first-child { border-left-color: var(--br-yellow); box-shadow: 0 0 0 1px rgba(var(--br-yellow-rgb), 0.15); }
-
-/* -----------------------------------------------------------------
-   13. MODAL DE EVENTOS
-   ----------------------------------------------------------------- */
-#modal-evento {
-  position: fixed; inset: 0;
-  background: rgba(4, 6, 10, 0.82);
-  backdrop-filter: blur(4px);
-  display: flex; align-items: center; justify-content: center;
-  z-index: 999;
-  padding: 1rem;
-}
-#modal-evento .evento-card {
-  background: linear-gradient(165deg, var(--bg-card), var(--bg-panel));
-  padding: 1.8rem;
-  border-radius: var(--radius-lg);
-  border: 2px solid var(--warning);
-  box-shadow: var(--shadow-pop), var(--glow-yellow);
-  max-width: 420px;
-  width: 100%;
-  text-align: center;
-  animation: popIn 0.25s ease;
-}
-#modal-evento h2 { color: var(--warning); margin-bottom: 0.7rem; font-size: 1.25rem; }
-#modal-evento p { margin-bottom: 1.3rem; color: var(--text-main); opacity: 0.92; line-height: 1.5; }
-#modal-evento .btn-primary { margin-top: 0.6rem; display: block; width: 100%; }
-
-/* -----------------------------------------------------------------
-   14. RESPONSIVIDADE
-   ----------------------------------------------------------------- */
-@media (max-width: 980px) {
-  .split-layout { grid-template-columns: 1fr; }
-  .setup-grid { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 680px) {
-  .topbar { padding: 0.7rem 0.9rem; }
-  .kpi-strip { gap: 0.4rem; }
-  .kpi { min-width: 78px; padding: 0.4rem 0.6rem; }
-  .kpi strong { font-size: 0.82rem; }
-  .btn-turn { padding: 0.7rem 1rem; font-size: 0.85rem; }
-  .game-content { padding: 0.8rem; }
-  .setup-header h1 { font-size: 1.7rem; }
-  .form-row { grid-template-columns: 1fr; }
-  #brazil-map-svg { max-height: 380px; }
-  .tab-btn { padding: 0.75rem 0.8rem; font-size: 0.8rem; }
-}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOBERANIA 2026 — Simulador Estratégico do Brasil</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- =========================================================
+       TELA 1 — POSSE PRESIDENCIAL (SETUP)
+       ========================================================= -->
+  <section id="screen-setup" class="screen active">
+    <div class="setup-container">
+      <header class="setup-header">
+        <div class="badge-br">REPÚBLICA FEDERATIVA DO BRASIL • CENÁRIO 2026</div>
+        <h1>SOBERANIA <span>2026</span></h1>
+        <p>Configure seu perfil presidencial, defina sua doutrina e assuma a sala de situação em Brasília.</p>
+      </header>
+
+      <form id="setup-form" class="setup-grid">
+        <div class="card">
+          <h2>1. Perfil do Presidente</h2>
+          <div class="avatar-wrap">
+            <div class="avatar-ring">
+              <div>
+                <svg viewBox="0 0 24 24" fill="none"><path d="M12 12a5 5 0 100-10 5 5 0 000 10zM4 22c0-4.4 3.6-8 8-8s8 3.6 8 8" stroke="#64748b" stroke-width="1.6"/></svg>
+              </div>
+            </div>
+            <div class="avatar-meta">
+              <strong>Chefe de Estado e de Governo</strong>
+              <small>Sua formação altera bônus iniciais e confiança institucional</small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="pres-name">Nome Completo</label>
+            <input type="text" id="pres-name" placeholder="Ex: Saulo Santana" required />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pres-age">Idade</label>
+              <input type="number" id="pres-age" min="35" max="85" value="44" required />
+            </div>
+            <div class="form-group">
+              <label for="pres-marital">Estado Civil</label>
+              <select id="pres-marital">
+                <option value="Casado(a)">Casado(a)</option>
+                <option value="Solteiro(a)">Solteiro(a)</option>
+                <option value="Divorciado(a)">Divorciado(a)</option>
+                <option value="Viúvo(a)">Viúvo(a)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pres-state">Estado de Origem (+12% Lealdade Local)</label>
+              <select id="pres-state">
+                <option value="BA" selected>Bahia (BA)</option>
+                <option value="SP">São Paulo (SP)</option>
+                <option value="RJ">Rio de Janeiro (RJ)</option>
+                <option value="MG">Minas Gerais (MG)</option>
+                <option value="RS">Rio Grande do Sul (RS)</option>
+                <option value="PR">Paraná (PR)</option>
+                <option value="PE">Pernambuco (PE)</option>
+                <option value="CE">Ceará (CE)</option>
+                <option value="AM">Amazonas (AM)</option>
+                <option value="GO">Goiás (GO)</option>
+                <option value="DF">Distrito Federal (DF)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pres-bg">Formação / Origem</label>
+              <select id="pres-bg">
+                <option value="economista">Economista (-15% Juros Dívida, +Eficiência Fiscal)</option>
+                <option value="militar">Militar (+20 Prontidão Bélica, +Coesão Forças)</option>
+                <option value="jurista">Jurista (+25 Capital Político Inicial, -Risco CPI)</option>
+                <option value="empresario">Empresário (+10% Eficiência Industrial, +Mercado)</option>
+                <option value="sindicalista">Líder Popular (+12% Base Social, -Radicalização)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Partido & Doutrina</h2>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="party-sigla">Sigla do Partido</label>
+              <input type="text" id="party-sigla" maxlength="8" placeholder="Ex: PNB" required />
+            </div>
+            <div class="form-group">
+              <label for="party-color">Cor Oficial</label>
+              <input type="color" id="party-color" value="#009c3b" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="party-name">Nome do Partido</label>
+            <input type="text" id="party-name" placeholder="Ex: Partido Nacional Brasileiro" required />
+          </div>
+
+          <div class="form-group">
+            <label for="ideology-econ">Eixo Econômico: <span class="val" id="lbl-econ">Desenvolvimentismo Misto</span></label>
+            <input type="range" id="ideology-econ" min="-2" max="2" value="0" />
+            <div class="range-labels"><span>Estatista</span><span>Misto</span><span>Liberal</span></div>
+          </div>
+          <div class="form-group">
+            <label for="ideology-soc">Eixo Social & Institucional: <span class="val" id="lbl-soc">Pragmático</span></label>
+            <input type="range" id="ideology-soc" min="-2" max="2" value="0" />
+            <div class="range-labels"><span>Progressista</span><span>Pragmático</span><span>Conservador</span></div>
+          </div>
+        </div>
+
+        <div class="setup-footer">
+          <button type="submit" class="btn-primary btn-hero">TOMAR POSSE EM BRASÍLIA ➔</button>
+          <button type="button" id="btn-load-save" class="btn-secondary" style="display:none;">CONTINUAR MANDATO SALVO</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       TELA 2 — SALA DE SITUAÇÃO
+       ========================================================= -->
+  <section id="screen-game" class="screen">
+
+    <header class="topbar">
+      <div class="gov-identity">
+        <span id="hud-party-badge" class="party-tag">PNB</span>
+        <div>
+          <strong id="hud-pres-name">Presidente</strong>
+          <small id="hud-date">Janeiro de 2026 • Turno 1</small>
+        </div>
+      </div>
+
+      <!-- INDICADORES COM TELEMETRIA CAUSAL CLICÁVEL -->
+      <div class="kpi-strip">
+        <div class="kpi kpi-inspect" data-metric="aprovacao" title="Clique para decomposição causal">
+          <div><span>Aprovação</span><strong id="kpi-approval">52%</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="pib" title="Clique para decomposição causal">
+          <div><span>PIB Anual</span><strong id="kpi-gdp">R$ 7.600 bi</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="inflacao" title="Clique para decomposição causal">
+          <div><span>Inflação</span><strong id="kpi-inflation">4,5%</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="selic" title="Clique para decomposição causal">
+          <div><span>Selic</span><strong id="kpi-selic">11,25%</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="tesouro" title="Clique para decomposição causal">
+          <div><span>Caixa</span><strong id="kpi-budget">R$ 150 bi</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="divida" title="Clique para decomposição causal">
+          <div><span>Dívida/PIB</span><strong id="kpi-debt">76,3%</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="cambio" title="Clique para decomposição causal">
+          <div><span>Câmbio / Risco</span><strong id="kpi-fx">R$ 5,50</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="congresso" title="Clique para decomposição causal">
+          <div><span>Congresso</span><strong id="kpi-congress">48%</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="cp" title="Clique para decomposição causal">
+          <div><span>Cap. Político</span><strong id="kpi-cp">100</strong></div>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-audio-toggle" class="btn-icon" title="Trilha Adaptativa & Efeitos">🔊 Som</button>
+        <button id="btn-reset-save" class="btn-icon" title="Reiniciar Campanha">↺</button>
+        <button id="btn-next-turn" class="btn-turn">AVANÇAR MÊS ⏭</button>
+      </div>
+    </header>
+
+    <!-- TELEMETRIA PREDITIVA (ALERTAS ANTECIPADOS) -->
+    <div id="telemetry-alerts" class="telemetry-bar"></div>
+
+    <!-- POPOVER DE RASTREAMENTO CAUSAL ANINHADO -->
+    <div id="telemetry-popover" class="telemetry-popover" style="display:none;"></div>
+
+    <!-- NAVEGAÇÃO PRINCIPAL (8 ABAS) -->
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="tab-mapa">🗺️ Território & Logística</button>
+      <button class="tab-btn" data-tab="tab-economia">📊 Economia & Cadeias</button>
+      <button class="tab-btn" data-tab="tab-sociedade">👥 Sociedade & Pops</button>
+      <button class="tab-btn" data-tab="tab-congresso">🏛️ Congresso & Gabinete</button>
+      <button class="tab-btn" data-tab="tab-focos">🎯 Focos & Pesquisa</button>
+      <button class="tab-btn" data-tab="tab-defesa">🛡️ Defesa & Teatros</button>
+      <button class="tab-btn" data-tab="tab-diplo">🌎 Geopolítica & ABIN</button>
+      <button class="tab-btn" data-tab="tab-diario">📰 Diário & Crises</button>
+    </nav>
+
+    <main class="game-content">
+
+      <!-- ABA 1: MAPA E TOPOLOGIA -->
+      <div id="tab-mapa" class="tab-panel active">
+        <div class="split-layout">
+          <div class="card map-box">
+            <div class="card-header-row">
+              <h3>Mapa Federativo & Topologia</h3>
+              <select id="map-filter">
+                <option value="aprovacao">Lente 1: Político-Eleitoral (Aprovação)</option>
+                <option value="pib">Lente 2: Econômico-Produtivo (PIB Local)</option>
+                <option value="acesso">Lente 3: Acesso ao Mercado & Logística</option>
+                <option value="energia">Lente 4: Balanço Energético</option>
+                <option value="seguranca">Lente 5: Segurança & Radicalização</option>
+              </select>
+            </div>
+
+            <div id="brazil-map-container" class="svg-wrapper">
+              <svg id="brazil-map-svg" viewBox="0 0 640 760" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa do Brasil">
+                <path class="uf-outline" d="M 263.75,590.06 L 259.06,544.97 L 288.89,528.69 L 312.19,515.98 L 315.31,491.83 L 313.72,483.61 L 310.63,467.67 L 259.06,461.23 L 260.63,435.47 L 254.38,416.14 L 230.9,384.58 L 219.56,369.33 L 218.44,367.83 L 226.25,322.74 L 218.44,305.03 L 210.63,282.48 L 141.88,263.16 L 126.8,264.45 L 123.13,264.77 L 85.63,280.87 L 90.31,282.48 L 60.63,282.48 L 20.0,256.72 L 23.13,226.12 L 62.19,222.9 L 71.56,174.59 L 71.09,164.38 L 70.0,140.78 L 71.56,121.45 L 79.38,95.69 L 95.16,84.5 L 104.38,77.97 L 120.0,86.02 L 157.5,73.14 L 160.63,40.93 L 195.0,32.88 L 218.44,20.0 L 229.38,32.88 L 265.31,48.99 L 281.38,54.66 L 320.0,68.31 L 359.06,37.71 L 374.69,76.36 L 405.94,102.13 L 424.67,113.71 L 437.19,121.45 L 463.75,134.33 L 471.56,145.61 L 495.0,152.05 L 499.69,152.05 L 523.12,152.05 L 562.19,164.93 L 574.14,171.09 L 609.06,189.09 L 614.39,204.0 L 620.0,219.68 L 618.44,234.17 L 618.11,238.88 L 616.88,256.72 L 598.41,277.11 L 595.0,280.87 L 584.06,313.08 L 562.19,314.69 L 561.46,319.94 L 556.13,358.43 L 555.94,359.78 L 552.81,393.6 L 538.75,411.31 L 534.06,432.25 L 525.37,454.0 L 523.12,459.62 L 507.5,474.11 L 463.75,482.17 L 449.69,487.0 L 440.31,490.22 L 411.74,511.63 L 405.94,515.98 L 404.38,527.26 L 393.44,565.9 L 382.5,588.45 L 380.93,590.29 L 348.12,628.71 L 312.19,604.55 L 295.0,591.67 L 263.75,590.06 Z" />
+                <g id="uf-layer">
+                  <path id="BR-AC" class="uf-path" data-uf="AC" d="M 126.8,264.45 L 123.13,264.77 L 85.63,280.87 L 90.31,282.48 L 60.63,282.48 L 20.0,256.72 L 23.13,226.12 L 62.19,222.9 L 71.56,174.59 L 71.09,164.38 L 134.07,239.07 L 126.8,264.45 Z"><title>Acre</title></path>
+                  <path id="BR-AM" class="uf-path" data-uf="AM" d="M 134.07,239.07 L 71.09,164.38 L 70.0,140.78 L 71.56,121.45 L 79.38,95.69 L 95.16,84.5 L 249.01,157.99 L 251.21,209.34 L 134.07,239.07 Z"><title>Amazonas</title></path>
+                  <path id="BR-RR" class="uf-path" data-uf="RR" d="M 95.16,84.5 L 104.38,77.97 L 120.0,86.02 L 157.5,73.14 L 160.63,40.93 L 195.0,32.88 L 218.44,20.0 L 229.38,32.88 L 265.31,48.99 L 281.38,54.66 L 278.01,116.72 L 249.01,157.99 L 95.16,84.5 Z"><title>Roraima</title></path>
+                  <path id="BR-RO" class="uf-path" data-uf="RO" d="M 134.07,239.07 L 251.21,209.34 L 260.85,223.09 L 219.56,369.33 L 218.44,367.83 L 226.25,322.74 L 218.44,305.03 L 210.63,282.48 L 141.88,263.16 L 126.8,264.45 L 134.07,239.07 Z"><title>Rondônia</title></path>
+                  <path id="BR-PA" class="uf-path" data-uf="PA" d="M 393.83,206.98 L 337.59,247.91 L 260.85,223.09 L 251.21,209.34 L 249.01,157.99 L 278.01,116.72 L 404.81,132.38 L 393.83,206.98 Z"><title>Pará</title></path>
+                  <path id="BR-AP" class="uf-path" data-uf="AP" d="M 404.81,132.38 L 278.01,116.72 L 281.38,54.66 L 320.0,68.31 L 359.06,37.71 L 374.69,76.36 L 405.94,102.13 L 424.67,113.71 L 404.81,132.38 Z"><title>Amapá</title></path>
+                  <path id="BR-TO" class="uf-path" data-uf="TO" d="M 469.59,273.74 L 454.26,312.42 L 396.63,313.38 L 361.01,304.74 L 337.59,247.91 L 393.83,206.98 L 451.41,234.92 L 469.59,273.74 Z"><title>Tocantins</title></path>
+                  <path id="BR-MA" class="uf-path" data-uf="MA" d="M 451.41,234.92 L 393.83,206.98 L 404.81,132.38 L 424.67,113.71 L 437.19,121.45 L 463.75,134.33 L 471.56,145.61 L 495.0,152.05 L 499.69,152.05 L 499.69,178.7 L 451.41,234.92 Z"><title>Maranhão</title></path>
+                  <path id="BR-PI" class="uf-path" data-uf="PI" d="M 538.63,224.04 L 530.31,261.95 L 469.59,273.74 L 451.41,234.92 L 499.69,178.7 L 538.63,224.04 Z"><title>Piauí</title></path>
+                  <path id="BR-CE" class="uf-path" data-uf="CE" d="M 561.22,213.4 L 538.63,224.04 L 499.69,178.7 L 499.69,152.05 L 523.12,152.05 L 562.19,164.93 L 574.14,171.09 L 561.22,213.4 Z"><title>Ceará</title></path>
+                  <path id="BR-RN" class="uf-path" data-uf="RN" d="M 574.14,171.09 L 609.06,189.09 L 614.39,204.0 L 565.51,214.94 L 561.22,213.4 L 574.14,171.09 Z"><title>Rio Grande do Norte</title></path>
+                  <path id="BR-PB" class="uf-path" data-uf="PB" d="M 614.39,204.0 L 620.0,219.68 L 618.44,234.17 L 618.11,238.88 L 593.16,239.85 L 565.51,214.94 L 614.39,204.0 Z"><title>Paraíba</title></path>
+                  <path id="BR-PE" class="uf-path" data-uf="PE" d="M 561.22,213.4 L 565.51,214.94 L 593.16,239.85 L 577.66,258.99 L 537.38,268.29 L 530.31,261.95 L 538.63,224.04 L 561.22,213.4 Z"><title>Pernambuco</title></path>
+                  <path id="BR-AL" class="uf-path" data-uf="AL" d="M 577.66,258.99 L 593.16,239.85 L 618.11,238.88 L 616.88,256.72 L 598.41,277.11 L 577.66,258.99 Z"><title>Alagoas</title></path>
+                  <path id="BR-SE" class="uf-path" data-uf="SE" d="M 598.41,277.11 L 595.0,280.87 L 584.06,313.08 L 562.19,314.69 L 561.46,319.94 L 537.38,268.29 L 577.66,258.99 L 598.41,277.11 Z"><title>Sergipe</title></path>
+                  <path id="BR-BA" class="uf-path" data-uf="BA" d="M 537.38,268.29 L 561.46,319.94 L 556.13,358.43 L 511.73,364.58 L 471.65,345.14 L 454.26,312.42 L 469.59,273.74 L 530.31,261.95 L 537.38,268.29 Z"><title>Bahia</title></path>
+                  <path id="BR-MT" class="uf-path" data-uf="MT" d="M 260.85,223.09 L 337.59,247.91 L 361.01,304.74 L 326.22,372.25 L 230.9,384.58 L 219.56,369.33 L 260.85,223.09 Z"><title>Mato Grosso</title></path>
+                  <path id="BR-MS" class="uf-path" data-uf="MS" d="M 326.22,372.25 L 370.07,419.52 L 359.5,450.3 L 313.72,483.61 L 310.63,467.67 L 259.06,461.23 L 260.63,435.47 L 254.38,416.14 L 230.9,384.58 L 326.22,372.25 Z"><title>Mato Grosso do Sul</title></path>
+                  <path id="BR-GO" class="uf-path" data-uf="GO" d="M 326.22,372.25 L 361.01,304.74 L 396.63,313.38 L 409.54,413.63 L 370.07,419.52 L 326.22,372.25 Z"><title>Goiás</title></path>
+                  <path id="BR-DF" class="uf-path" data-uf="DF" d="M 409.54,413.63 L 396.63,313.38 L 454.26,312.42 L 471.65,345.14 L 415.19,414.12 L 409.54,413.63 Z"><title>Distrito Federal</title></path>
+                  <path id="BR-MG" class="uf-path" data-uf="MG" d="M 415.19,414.12 L 471.65,345.14 L 511.73,364.58 L 495.38,428.02 L 448.16,446.11 L 415.19,414.12 Z"><title>Minas Gerais</title></path>
+                  <path id="BR-ES" class="uf-path" data-uf="ES" d="M 556.13,358.43 L 555.94,359.78 L 552.81,393.6 L 538.75,411.31 L 534.06,432.25 L 525.37,454.0 L 495.38,428.02 L 511.73,364.58 L 556.13,358.43 Z"><title>Espírito Santo</title></path>
+                  <path id="BR-RJ" class="uf-path" data-uf="RJ" d="M 448.16,446.11 L 495.38,428.02 L 525.37,454.0 L 523.12,459.62 L 507.5,474.11 L 463.75,482.17 L 449.69,487.0 L 448.16,446.11 Z"><title>Rio de Janeiro</title></path>
+                  <path id="BR-SP" class="uf-path" data-uf="SP" d="M 359.5,450.3 L 370.07,419.52 L 409.54,413.63 L 415.19,414.12 L 448.16,446.11 L 449.69,487.0 L 440.31,490.22 L 411.74,511.63 L 398.98,507.77 L 359.5,450.3 Z"><title>São Paulo</title></path>
+                  <path id="BR-PR" class="uf-path" data-uf="PR" d="M 335.16,540.94 L 288.89,528.69 L 312.19,515.98 L 315.31,491.83 L 313.72,483.61 L 359.5,450.3 L 398.98,507.77 L 335.16,540.94 Z"><title>Paraná</title></path>
+                  <path id="BR-SC" class="uf-path" data-uf="SC" d="M 335.16,540.94 L 398.98,507.77 L 411.74,511.63 L 405.94,515.98 L 404.38,527.26 L 393.44,565.9 L 382.5,588.45 L 380.93,590.29 L 335.16,540.94 Z"><title>Santa Catarina</title></path>
+                  <path id="BR-RS" class="uf-path" data-uf="RS" d="M 335.16,540.94 L 380.93,590.29 L 348.12,628.71 L 312.19,604.55 L 295.0,591.67 L 263.75,590.06 L 259.06,544.97 L 288.89,528.69 L 335.16,540.94 Z"><title>Rio Grande do Sul</title></path>
+                </g>
+              </svg>
+            </div>
+
+            <div class="map-legend">
+              <span><span class="dot" style="background:#b91c1c"></span>Crítico</span>
+              <span><span class="dot" style="background:#dc6a2e"></span>Baixo</span>
+              <span><span class="dot" style="background:#d4a017"></span>Médio</span>
+              <span><span class="dot" style="background:#3f9142"></span>Bom</span>
+              <span><span class="dot" style="background:#00c94a"></span>Ótimo</span>
+            </div>
+          </div>
+
+          <div class="card state-inspector" id="state-details">
+            <h3>Selecione um Estado no Mapa</h3>
+            <p class="muted">Clique em qualquer unidade federativa para inspecionar o governador, o índice de <strong>Acesso ao Mercado</strong>, o balanço energético e construir infraestrutura, usinas ou complexos industriais nas províncias.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2: ECONOMIA, CADEIAS E MÉTODOS -->
+      <div id="tab-economia" class="tab-panel">
+        <div id="economy-controls"></div>
+      </div>
+
+      <!-- ABA 3: SOCIEDADE, QUALIFICAÇÃO E POPS -->
+      <div id="tab-sociedade" class="tab-panel">
+        <div id="society-controls"></div>
+      </div>
+
+      <!-- ABA 4: CONGRESSO, LEIS E GABINETE -->
+      <div id="tab-congresso" class="tab-panel">
+        <div id="congress-benches"></div>
+      </div>
+
+      <!-- ABA 5: FOCOS NACIONAIS E PESQUISA -->
+      <div id="tab-focos" class="tab-panel">
+        <div id="focos-container"></div>
+      </div>
+
+      <!-- ABA 6: DEFESA, INDÚSTRIA BÉLICA E TEATROS -->
+      <div id="tab-defesa" class="tab-panel">
+        <div id="defense-overview"></div>
+      </div>
+
+      <!-- ABA 7: GEOPOLÍTICA, COMÉRCIO E ABIN -->
+      <div id="tab-diplo" class="tab-panel">
+        <div id="diplo-container"></div>
+      </div>
+
+      <!-- ABA 8: DIÁRIO OFICIAL E CRISES -->
+      <div id="tab-diario" class="tab-panel">
+        <div id="diario-container"></div>
+      </div>
+
+    </main>
+  </section>
+
+  <div id="modal-evento" style="display:none;"></div>
+
+  <script src="dados.js"></script>
+  <script src="motor.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
