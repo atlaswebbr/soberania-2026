@@ -1,8 +1,9 @@
-// dados.js — Base de Dados do Brasil (Cenário 2026) — SOBERANIA 2026
+// dados.js — Base de Dados do Brasil (Cenário 2026) — SOBERANIA 2026 v1.0
 
 window.DADOS_BRASIL = {
   economiaInicial: {
-    pibAnual: 11850, crescimentoPib: 2.1, inflacao: 4.5, selic: 11.25, desemprego: 6.8, dividaPublica: 76.5, reservas: 355, impostoConsumo: 28, impostoRenda: 22, impostoExportacao: 4
+    pibAnual: 11850, inflacao: 4.5, selic: 11.25, desemprego: 6.8, dividaPublica: 76.5,
+    reservas: 355, impostoConsumo: 28, impostoRenda: 22, impostoExportacao: 4
   },
   orcamentoInicial: {
     saude: 18.5, educacao: 15.0, previdenciaSocial: 78.0, infraestrutura: 6.5, defesa: 9.2, seguranca: 4.8, cienciaIndustria: 3.5
@@ -37,26 +38,23 @@ window.DADOS_BRASIL = {
     { uf: "RS", nome: "Rio Grande do Sul", regiao: "Sul", x: 4, y: 11, pib: 655, pop: 11.22, infra: 69, aprovacao: 47, vocacao: "Indústria, Grãos & Metalmecânica" }
   ],
   bancadas: [
-    { id: "centrao", nome: "Bloco do Centro (Centrão)", deputados: 185, senadores: 29, eixoEcon: 0.3, eixoSoc: 0.4, apoioBase: 50, pragmatism: 0.9 },
-    { id: "direita", nome: "Oposição / Direita Liberal-Conservadora", deputados: 115, senadores: 19, eixoEcon: 1.5, eixoSoc: 1.6, apoioBase: 35, pragmatism: 0.4 },
-    { id: "esquerda", nome: "Federação Progressista / Esquerda", deputados: 108, senadores: 16, eixoEcon: -1.5, eixoSoc: -1.5, apoioBase: 55, pragmatism: 0.4 },
-    { id: "agro", nome: "Frente Parlamentar da Agropecuária (FPA)", deputados: 55, senadores: 9, eixoEcon: 1.0, eixoSoc: 0.8, apoioBase: 45, pragmatism: 0.7 },
-    { id: "evangelica", nome: "Frente Evangélica", deputados: 30, senadores: 5, eixoEcon: 0.2, eixoSoc: 1.8, apoioBase: 45, pragmatism: 0.6 },
-    { id: "bala", nome: "Bancada da Segurança & Defesa", deputados: 20, senadores: 3, eixoEcon: 0.4, eixoSoc: 1.5, apoioBase: 48, pragmatism: 0.5 }
+    { id: "centrao", nome: "Centrão", deputados: 185, senadores: 29, eixoEcon: 0.3, eixoSoc: 0.4, apoioBase: 50, pragmatism: 0.9 },
+    { id: "direita", nome: "Direita Liberal", deputados: 115, senadores: 19, eixoEcon: 1.5, eixoSoc: 1.6, apoioBase: 35, pragmatism: 0.4 },
+    { id: "esquerda", nome: "Esquerda", deputados: 108, senadores: 16, eixoEcon: -1.5, eixoSoc: -1.5, apoioBase: 55, pragmatism: 0.4 },
+    { id: "agro", nome: "Agropecuária", deputados: 55, senadores: 9, eixoEcon: 1.0, eixoSoc: 0.8, apoioBase: 45, pragmatism: 0.7 },
+    { id: "evangelica", nome: "Evangélica", deputados: 30, senadores: 5, eixoEcon: 0.2, eixoSoc: 1.8, apoioBase: 45, pragmatism: 0.6 },
+    { id: "bala", nome: "Segurança & Defesa", deputados: 20, senadores: 3, eixoEcon: 0.4, eixoSoc: 1.5, apoioBase: 48, pragmatism: 0.5 }
   ],
-  gruposSociais: [
-    { id: "trabalhadores", nome: "Trabalhadores Urbanos", peso: 28, satisfacao: 52 },
-    { id: "renda_baixa", nome: "Base Popular & Informais", peso: 26, satisfacao: 56 },
-    { id: "classe_media", nome: "Classe Média & Serviços", peso: 20, satisfacao: 48 },
-    { id: "industria", nome: "Indústria & Mercado Financeiro", peso: 10, satisfacao: 49 },
-    { id: "agro_pop", nome: "Produtores Rurais & Agro", peso: 8, satisfacao: 47 },
-    { id: "servidores", nome: "Funcionalismo Público", peso: 5, satisfacao: 51 },
-    { id: "militares", nome: "Forças Armadas", peso: 3, satisfacao: 54 }
+  estratos: [
+    { id: "elite", nome: "Elite Econômica", peso: 5, rendaBase: 50000 },
+    { id: "classe_media", nome: "Classe Média", peso: 25, rendaBase: 5000 },
+    { id: "trabalhadores", nome: "Trabalhadores", peso: 40, rendaBase: 2500 },
+    { id: "pobres", nome: "Pobres", peso: 30, rendaBase: 800 }
   ],
   diplomacia: [
-    { id: "mercosul", nome: "MERCOSUL & América do Sul", relacao: 68, comercio: "Alto" },
-    { id: "brics", nome: "BRICS+ (China, Índia, Rússia)", relacao: 64, comercio: "Muito Alto" },
-    { id: "eua", nome: "Estados Unidos", relacao: 52, comercio: "Alto" },
+    { id: "mercosul", nome: "MERCOSUL", relacao: 68, comercio: "Alto" },
+    { id: "brics", nome: "BRICS+", relacao: 64, comerio: "Muito Alto" },
+    { id: "eua", nome: "EUA", relacao: 52, comercio: "Alto" },
     { id: "ue", nome: "União Europeia", relacao: 55, comercio: "Médio-Alto" }
   ]
 };
