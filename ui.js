@@ -1,1190 +1,755 @@
 // =====================================================================
-// SOBERANIA 2026 — INTERFACE, ÁUDIO PROCEDURAL & TELEMETRIA (PARTE 1/3)
+// SOBERANIA 2026 — INTERFACE GRÁFICA MESTRE (v7.0 - Ultra Complex)
 // =====================================================================
 
-window.AudioSys = {
-  ctx: null,
-  ativo: false,
-  droneOsc: null,
-  droneGain: null,
-  filtro: null,
+document.addEventListener("DOMContentLoaded", () => {
+    configurarSetup();
+    configurarAbas();
+    configurarHUD();
 
-  init() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
-    }
-    if (this.ctx && this.ctx.state === "suspended") {
-      this.ctx.resume();
-    }
-  },
-
-  toggle() {
-    this.init();
-    this.ativo = !this.ativo;
-    const btn = document.getElementById("btn-audio");
-    if (btn) btn.textContent = this.ativo ? "🔊 Som: ON" : "🔇 Som: OFF";
-
-    if (this.ativo) {
-      this.iniciarAmbiente();
-      this.tocarEfeito("clique");
-    } else if (this.droneGain && this.ctx) {
-      this.droneGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2);
-    }
-  },
-
-  iniciarAmbiente() {
-    if (!this.ctx || this.droneOsc) return;
-    const osc = this.ctx.createOscillator();
-    const filtro = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
-
-    osc.type = "triangle";
-    osc.frequency.value = 55; // Lá grave institucional
-    filtro.type = "lowpass";
-    filtro.frequency.value = 140;
-    gain.gain.value = 0.025;
-
-    osc.connect(filtro);
-    filtro.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start();
-
-    this.droneOsc = osc;
-    this.filtro = filtro;
-    this.droneGain = gain;
-  },
-
-  atualizarAmbiente(temperatura) {
-    if (!this.ativo || !this.ctx || !this.droneOsc) return;
-    const t = Math.max(0, Math.min(100, temperatura || 25));
-    const freqBase = 52 + (t * 0.28);
-    const corte = 120 + (t * 3.2);
-    this.droneOsc.frequency.setTargetAtTime(freqBase, this.ctx.currentTime, 0.5);
-    this.filtro.frequency.setTargetAtTime(corte, this.ctx.currentTime, 0.5);
-    this.droneGain.gain.setTargetAtTime(0.02 + (t * 0.0002), this.ctx.currentTime, 0.4);
-  },
-
-  tocarEfeito(tipo) {
-    if (!this.ativo) return;
-    this.init();
-    if (!this.ctx) return;
-
-    const agora = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-
-    if (tipo === "carimbo") {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(150, agora);
-      osc.frequency.exponentialRampToValueAtTime(48, agora + 0.14);
-      gain.gain.setValueAtTime(0.16, agora);
-      gain.gain.exponentialRampToValueAtTime(0.001, agora + 0.16);
-      osc.start(agora);
-      osc.stop(agora + 0.17);
-    } else if (tipo === "turno") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(330, agora);
-      osc.frequency.setValueAtTime(440, agora + 0.08);
-      gain.gain.setValueAtTime(0.11, agora);
-      gain.gain.exponentialRampToValueAtTime(0.001, agora + 0.24);
-      osc.start(agora);
-      osc.stop(agora + 0.25);
-    } else if (tipo === "alerta") {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(220, agora);
-      osc.frequency.setValueAtTime(185, agora + 0.12);
-      gain.gain.setValueAtTime(0.09, agora);
-      gain.gain.exponentialRampToValueAtTime(0.001, agora + 0.28);
-      osc.start(agora);
-      osc.stop(agora + 0.3);
-    } else {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(520, agora);
-      gain.gain.setValueAtTime(0.05, agora);
-      gain.gain.exponentialRampToValueAtTime(0.001, agora + 0.06);
-      osc.start(agora);
-      osc.stop(agora + 0.07);
-    }
-  }
-};
-
-window.UI = {
-  estadoSelecionado: "SP",
-  filtroMapa: "lealdade",
-  leiSelecionada: "lei_arcabouco",
-  emendasLei: 0,
-
-  mostrarTela(id) {
-    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-    const alvo = document.getElementById(id) || document.querySelectorAll(".screen")[id === "tela-jogo" ? 1 : 0];
-    if (alvo) alvo.classList.add("active");
-  },
-
-  coletarDadosSetup() {
-    const val = (id, fallback) => {
-      const el = document.getElementById(id);
-      return el && el.value.trim() !== "" ? el.value.trim() : fallback;
-    };
-    return {
-      presidente: {
-        nome: val("pres-nome", "Presidente da República"),
-        estadoNatal: val("pres-estado", "BA"),
-        formacao: val("pres-formacao", "economista")
-      },
-      partido: {
-        nome: val("partido-nome", "Aliança Soberana Nacional"),
-        sigla: val("partido-sigla", "ASN").toUpperCase(),
-        cor: val("partido-cor", "#009c3b"),
-        econ: parseFloat(val("slider-econ", "0")),
-        soc: parseFloat(val("slider-soc", "0"))
-      }
-    };
-  },
-
-  iniciarNovoJogo() {
-    const dados = this.coletarDadosSetup();
-    window.Motor.iniciar(dados);
-    window.Motor.salvar();
-    this.estadoSelecionado = dados.presidente.estadoNatal || "SP";
-    this.mostrarTela("tela-jogo");
-    window.AudioSys.tocarEfeito("carimbo");
-    this.renderizarTudo();
-  },
-
-  carregarJogoSalvo() {
-    if (!window.Motor.carregar()) {
-      this.notificar("Nenhum mandato salvo encontrado neste navegador.", "warn");
-      return;
-    }
-    this.mostrarTela("tela-jogo");
-    window.AudioSys.tocarEfeito("turno");
-    this.renderizarTudo();
-    this.notificar("Mandato restaurado com sucesso!", "ok");
-  },
-
-  avancarTurnoUI() {
-    window.Motor.avancarTurno();
-    window.Motor.salvar();
-    window.AudioSys.tocarEfeito(window.Estado.eventosAtivos.length > 0 ? "alerta" : "turno");
-    this.renderizarTudo();
-  },
-
-  mudarAba(abaId, btnEl) {
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-
-    if (btnEl) {
-      btnEl.classList.add("active");
-    } else {
-      const btn = document.querySelector(`.tab-btn[data-tab="${abaId}"]`);
-      if (btn) btn.classList.add("active");
+    const btnNext = document.getElementById('btn-next-turn');
+    if (btnNext) {
+        btnNext.addEventListener('click', () => {
+            window.Motor.avancarTurno();
+            atualizarTUDO();
+            window.Motor.salvar();
+            checarEventosAtivos();
+        });
     }
 
-    const painel = document.getElementById(abaId) || document.getElementById(`tab-${abaId}`);
-    if (painel) painel.classList.add("active");
-    window.AudioSys.tocarEfeito("clique");
-    this.renderizarTudo();
-  },
-
-  renderizarTudo() {
-    this.renderizarHUD();
-    this.renderizarTelemetria();
-    if (this.renderizarMapa) this.renderizarMapa();
-    if (this.renderizarEconomia) this.renderizarEconomia();
-    if (this.renderizarPesquisaEFocos) this.renderizarPesquisaEFocos();
-    if (this.renderizarSociedade) this.renderizarSociedade();
-    if (this.renderizarPolitica) this.renderizarPolitica();
-    if (this.renderizarDefesa) this.renderizarDefesa();
-    if (this.renderizarDiplomacia) this.renderizarDiplomacia();
-    if (this.renderizarLogs) this.renderizarLogs();
-    if (this.verificarModalEvento) this.verificarModalEvento();
-  },
-
-  renderizarHUD() {
-    const E = window.Estado;
-    const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
-    const dataTxt = `${meses[(E.mes - 1) % 12]}/${E.ano} • Turno ${E.turno}`;
-
-    const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-    setTxt("hud-presidente", E.presidente ? E.presidente.nome : "Presidente");
-    setTxt("hud-partido", E.partido ? E.partido.sigla : "BR");
-    setTxt("hud-data", dataTxt);
-
-    const tag = document.getElementById("hud-partido");
-    if (tag && E.partido && E.partido.cor) tag.style.background = E.partido.cor;
-
-    const kpis = [
-      { id: "aprovacao", label: "Aprovação", val: `${E.aprovacao.toFixed(1)}%`, cor: E.aprovacao >= 50 ? "#00c94a" : (E.aprovacao < 35 ? "#dc2626" : "#e6a23c") },
-      { id: "pib", label: "PIB (Cresc.)", val: `R$ ${E.pib.toFixed(0)}bi (${E.crescimentoPib >= 0 ? "+" : ""}${E.crescimentoPib.toFixed(1)}%)`, cor: E.crescimentoPib >= 1.5 ? "#00c94a" : "#e6a23c" },
-      { id: "inflacao", label: "IPCA (Ano)", val: `${E.inflacao.toFixed(1)}%`, cor: E.inflacao <= 5.0 ? "#00c94a" : (E.inflacao > 8 ? "#dc2626" : "#e6a23c") },
-      { id: "selic", label: "Selic", val: `${E.selic.toFixed(2)}%`, cor: "#2e9bf0" },
-      { id: "tesouro", label: "Caixa União", val: `R$ ${E.tesouro.toFixed(1)} bi`, cor: E.tesouro > 40 ? "#00c94a" : "#dc2626" },
-      { id: "divida", label: "Dívida/PIB", val: `${((E.divida / E.pib) * 100).toFixed(1)}%`, cor: (E.divida / E.pib) < 0.82 ? "#e6a23c" : "#dc2626" },
-      { id: "cambio", label: "Dólar / Risco", val: `R$ ${E.cambio.toFixed(2)} | ${E.riscoPais}p`, cor: E.riscoPais < 260 ? "#00c94a" : "#e6a23c" },
-      { id: "congresso", label: "Congresso", val: `${E.congressoApoio.toFixed(0)}%`, cor: E.congressoApoio >= 51 ? "#00c94a" : "#e6a23c" },
-      { id: "cp", label: "Cap. Político", val: `${E.capitalPolitico} CP`, cor: "#ffdf00" }
-    ];
-
-    const strip = document.getElementById("kpi-strip") || document.querySelector(".kpi-strip");
-    if (strip) {
-      strip.innerHTML = kpis.map(k => `
-        <div class="kpi kpi-inspect" style="border-left-color:${k.cor}" onclick="UI.abrirCausal('${k.id}')" title="Clique para inspecionar causas">
-          <span>${k.label}</span>
-          <strong>${k.val}</strong>
-        </div>
-      `).join("");
+    const filtroMapa = document.getElementById('map-filter');
+    if (filtroMapa) {
+        filtroMapa.addEventListener('change', (e) => renderizarMapa(e.target.value));
     }
 
-    window.AudioSys.atualizarAmbiente(E.temperaturaInstitucional);
-  },
-
-  renderizarTelemetria() {
-    const bar = document.getElementById("telemetry-bar") || document.querySelector(".telemetry-bar");
-    if (!bar) return;
-    const alertas = window.Estado.alertasPreditivos || [];
-    bar.innerHTML = alertas.map(a => `<span class="telemetry-alert ${a.nivel}">${a.texto}</span>`).join("");
-  },
-
-  abrirCausal(chave) {
-    const item = window.Estado.causalMap[chave];
-    if (!item) return;
-    window.AudioSys.tocarEfeito("clique");
-
-    let pop = document.getElementById("telemetry-popover");
-    if (!pop) {
-      pop = document.createElement("div");
-      pop.id = "telemetry-popover";
-      pop.className = "telemetry-popover";
-      document.body.appendChild(pop);
+    if (localStorage.getItem('soberania2026_save')) {
+        const btnLoad = document.getElementById('btn-load-save');
+        if (btnLoad) {
+            btnLoad.style.display = 'block';
+            btnLoad.addEventListener('click', () => { 
+                if (window.Motor.carregar()) iniciarTelaJogo(); 
+            });
+        }
     }
 
-    pop.style.display = "block";
-    pop.innerHTML = `
-      <div class="telemetry-popover-header">
-        <h4>🔍 ${item.titulo} — <span class="mono">${item.valor}</span></h4>
-        <button class="btn-icon btn-sm" onclick="UI.fecharCausal()">✕</button>
-      </div>
-      <div>
-        ${item.fatores.map(f => `
-          <div class="causal-row">
-            <div>
-              <span class="causal-link" onclick="UI.abrirCausal('${f.link}')">${f.nome} ↗</span>
-              <div class="muted" style="font-size:0.76rem">${f.detalhe}</div>
-            </div>
-            <strong class="mono">${f.impacto}</strong>
-          </div>
-        `).join("")}
-      </div>
-    `;
-  },
-
-  fecharCausal() {
-    const pop = document.getElementById("telemetry-popover");
-    if (pop) pop.style.display = "none";
-  },
-
-  notificar(msg, tipo = "ok") {
-    let box = document.getElementById("toast-msg");
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "toast-msg";
-      box.style.cssText = "position:fixed;bottom:18px;right:18px;z-index:1100;padding:0.75rem 1.1rem;border-radius:10px;font-weight:700;font-size:0.86rem;box-shadow:0 12px 30px rgba(0,0,0,0.7);transition:opacity 0.25s;";
-      document.body.appendChild(box);
+    const btnReset = document.getElementById('btn-reset-save');
+    if(btnReset) {
+        btnReset.addEventListener('click', () => {
+            if(confirm("ATENÇÃO: Reiniciar campanha apagará todo o progresso. Continuar?")) {
+                localStorage.removeItem('soberania2026_save');
+                location.reload();
+            }
+        });
     }
-    box.style.background = tipo === "warn" ? "#9c1515" : "#007a2e";
-    box.style.color = "#fff";
-    box.style.border = "1px solid rgba(255,255,255,0.25)";
-    box.style.opacity = "1";
-    box.textContent = msg;
-    clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => { box.style.opacity = "0"; }, 3200);
-  }
-};
-// =====================================================================
-// SOBERANIA 2026 — MAPA SVG, ECONOMIA & PESQUISA (PARTE 2/3)
-// =====================================================================
+});
 
-Object.assign(window.UI, {
+function configurarHUD() {
+    document.querySelectorAll('.kpi-inspect').forEach(kpi => {
+        kpi.addEventListener('click', (e) => {
+            const metric = e.currentTarget.getAttribute('data-metric');
+            abrirTelemetria(metric, e.clientX, e.clientY);
+        });
+    });
+}
 
-  mudarFiltroMapa(novoFiltro) {
-    this.filtroMapa = novoFiltro;
-    window.AudioSys.tocarEfeito("clique");
-    this.renderizarMapa();
-  },
-
-  selecionarEstado(uf) {
-    this.estadoSelecionado = uf;
-    window.AudioSys.tocarEfeito("clique");
-    this.renderizarMapa();
-  },
-
-  _classeNivelMapa(valor, inverter = false) {
-    const v = inverter ? (100 - valor) : valor;
-    if (v < 35) return "nivel-critico";
-    if (v < 50) return "nivel-baixo";
-    if (v < 65) return "nivel-medio";
-    if (v < 80) return "nivel-bom";
-    return "nivel-otimo";
-  },
-
-  renderizarMapa() {
-    const E = window.Estado;
-    const D = window.DADOS_BRASIL;
-    if (!E.estados || E.estados.length === 0) return;
-
-    // 1. Atualiza cores e eventos de clique no SVG dos 27 estados
-    document.querySelectorAll(".uf-path").forEach(path => {
-      const uf = (path.dataset.uf || path.getAttribute("data-uf") || path.id || "").replace("uf-", "").toUpperCase();
-      const est = E.estados.find(x => x.uf === uf);
-      if (!est) return;
-
-      path.classList.remove("nivel-critico", "nivel-baixo", "nivel-medio", "nivel-bom", "nivel-otimo", "is-selected");
-
-      let metrica = est.lealdade;
-      let inverter = false;
-      if (this.filtroMapa === "acessoMercado") metrica = est.acessoMercado;
-      else if (this.filtroMapa === "balancoEnergia") metrica = Math.min(100, est.balancoEnergia);
-      else if (this.filtroMapa === "qualificacao") metrica = est.qualificacao;
-      else if (this.filtroMapa === "criminalidade") { metrica = est.criminalidade; inverter = true; }
-
-      path.classList.add(this._classeNivelMapa(metrica, inverter));
-      if (uf === this.estadoSelecionado) path.classList.add("is-selected");
-
-      if (!path.dataset.bound) {
-        path.dataset.bound = "1";
-        path.addEventListener("click", () => this.selecionarEstado(uf));
-      }
+function configurarSetup() {
+    const form = document.getElementById('setup-form');
+    if (!form) return;
+    
+    const slEcon = document.getElementById('ideology-econ');
+    const slSoc = document.getElementById('ideology-soc');
+    if(slEcon) slEcon.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value);
+        document.getElementById('lbl-econ').textContent = v < 0 ? "Estatista" : (v > 0 ? "Liberal" : "Desenvolvimentismo Misto");
+    });
+    if(slSoc) slSoc.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value);
+        document.getElementById('lbl-soc').textContent = v < 0 ? "Progressista" : (v > 0 ? "Conservador" : "Pragmático");
     });
 
-    // 2. Renderiza painel lateral do estado selecionado (sem apagar o SVG)
-    const painel = document.getElementById("detalhes-estado")
-      || document.getElementById("painel-estado")
-      || document.querySelector("#tab-mapa .split-layout > :nth-child(2)");
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dados = {
+            presidente: {
+                nome: document.getElementById('pres-name').value,
+                idade: document.getElementById('pres-age').value,
+                estadoCivil: document.getElementById('pres-marital').value,
+                estadoNatal: document.getElementById('pres-state').value,
+                formacao: document.getElementById('pres-bg').value
+            },
+            partido: {
+                sigla: document.getElementById('party-sigla').value,
+                cor: document.getElementById('party-color').value,
+                nome: document.getElementById('party-name').value,
+                econ: document.getElementById('ideology-econ').value,
+                soc: document.getElementById('ideology-soc').value
+            }
+        };
+        window.Motor.iniciar(dados);
+        iniciarTelaJogo();
+    });
+}
 
-    if (!painel) return;
-    const est = E.estados.find(x => x.uf === this.estadoSelecionado) || E.estados[0];
-    const precoAcoMult = (E.mercadorias.find(m => m.id === "aco_cimento")?.precoAtual || 100) / 100;
-    const minInfra = window.Motor.getMinistro("infra");
-    const modMinistro = minInfra ? (minInfra.id === "inf_tec" ? 0.80 : (minInfra.id === "inf_pol" ? 1.15 : 1.0)) : 1.0;
+function iniciarTelaJogo() {
+    document.getElementById('screen-setup').classList.remove('active');
+    document.getElementById('screen-game').classList.add('active');
+    
+    const E = window.Estado;
+    document.getElementById('hud-pres-name').textContent = E.presidente.nome;
+    document.getElementById('hud-party-badge').textContent = E.partido.sigla;
+    document.getElementById('hud-party-badge').style.backgroundColor = E.partido.cor;
+    
+    atualizarTUDO();
+    window.Motor.salvar();
+}
 
-    painel.innerHTML = `
-      <div class="card">
-        <div class="card-header-row">
-          <h3>🗺️ ${est.nome} (${est.uf}) — <span class="uf-chip">${est.regiao}</span></h3>
-          <span class="tag-pill ${est.governadorAliado ? "" : "warn"}">
-            ${est.governadorAliado ? "Governador Aliado" : "Governador Oposição"}
-          </span>
-        </div>
+function configurarAbas() {
+    const botoes = document.querySelectorAll('[data-tab]');
+    botoes.forEach(btn => {
+        btn.addEventListener('click', () => {
+            botoes.forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(c => c.classList.remove('active'));
+            btn.classList.add('active');
+            const target = document.getElementById(btn.getAttribute('data-tab'));
+            if(target) target.classList.add('active');
+        });
+    });
+}
 
-        <div class="grid-2" style="gap:0.6rem;margin-bottom:0.9rem">
-          <div class="sub-card">
-            <div class="stat-row"><span class="label">Lealdade Federal</span><span class="value">${est.lealdade.toFixed(0)}%</span></div>
-            <div class="stat-row"><span class="label">Acesso ao Mercado</span><span class="value">${est.acessoMercado}%</span></div>
-            <div class="stat-row"><span class="label">Balanço Energético</span><span class="value">${est.balancoEnergia}%</span></div>
-          </div>
-          <div class="sub-card">
-            <div class="stat-row"><span class="label">Qualificação Técnica</span><span class="value">${est.qualificacao.toFixed(0)}%</span></div>
-            <div class="stat-row"><span class="label">Índice Criminalidade</span><span class="value">${est.criminalidade.toFixed(0)}%</span></div>
-            <div class="stat-row"><span class="label">Províncias</span><span class="value">${est.provincias.length} zonas</span></div>
-          </div>
-        </div>
+function atualizarTUDO() {
+    const E = window.Estado;
+    
+    // Topbar KPIs
+    document.getElementById('hud-date').textContent = `Mês ${E.mes} / ${E.ano} • Turno ${E.turno}`;
+    document.getElementById('kpi-approval').textContent = `${E.aprovacao.toFixed(1)}%`;
+    document.getElementById('kpi-approval').style.color = E.aprovacao < 30 ? 'var(--danger)' : (E.aprovacao > 60 ? 'var(--br-green)' : 'var(--warning)');
+    
+    document.getElementById('kpi-gdp').textContent = `R$ ${E.pib.toFixed(0)} bi`;
+    document.getElementById('kpi-inflation').textContent = `${E.inflacao.toFixed(1)}%`;
+    document.getElementById('kpi-selic').textContent = `${E.selic.toFixed(2)}%`;
+    document.getElementById('kpi-budget').textContent = `R$ ${E.tesouro.toFixed(1)} bi`;
+    document.getElementById('kpi-debt').textContent = `${((E.divida / E.pib) * 100).toFixed(1)}%`;
+    document.getElementById('kpi-fx').textContent = `R$ ${E.cambio.toFixed(2)}`;
+    document.getElementById('kpi-congress').textContent = `${E.congressoApoio.toFixed(0)}%`;
+    document.getElementById('kpi-cp').textContent = `${E.capitalPolitico.toFixed(0)}`;
 
-        <h4 style="font-size:0.86rem;color:var(--br-yellow);margin-bottom:0.4rem">PROVÍNCIAS ESTRATÉGICAS & OBRAS</h4>
-        ${est.provincias.map(p => {
-          const modTer = (D.terrenos[p.terreno] || { custoObra: 1.0 }).custoObra;
-          const multTotal = modTer * modMinistro * precoAcoMult;
-          const cCivil = Math.round(45 * multTotal);
-          const cMilit = Math.round(70 * multTotal);
-          const cInfra = Math.round(30 * multTotal);
-          const cEnerg = Math.round(38 * multTotal);
-          const listaRec = Object.entries(p.recursos || {}).map(([k, v]) => `${k}: ${v}`).join(" • ");
+    // Módulos Principais
+    renderizarMapa();
+    renderizarEconomiaAvancada();
+    renderizarSociedadeAvancada();
+    renderizarCongressoAvancado();
+    renderizarGabinete();
+    renderizarFocosAvancado();
+    renderizarDefesaAvancada();
+    renderizarDiplomaciaAvancada();
+    renderizarDiario();
+    renderizarAlertasPreditivos();
+}
 
-          return `
-            <div class="prov-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem">
-                <strong>${p.nome} <span class="uf-chip">${p.terreno} (x${modTer.toFixed(2)})</span></strong>
-                <span class="mono" style="font-size:0.78rem;color:var(--text-muted)">
-                  Pop: ${p.pop}M | Infra: ${p.infra.toFixed(0)}% | Slots C:${p.slotsCivis} M:${p.slotsMilit}
-                </span>
-              </div>
-              <div class="muted" style="font-size:0.78rem;margin:0.3rem 0 0.6rem">Recursos: ${listaRec || "Serviços locais"}</div>
-              <div style="display:flex;flex-wrap:wrap;gap:0.4rem">
-                <button class="btn-secondary btn-sm" onclick="UI.construirUI('${p.id}','civil')" ${p.slotsCivis <= 0 ? "disabled" : ""}>🏭 Indústria (R$${cCivil}bi)</button>
-                <button class="btn-secondary btn-sm" onclick="UI.construirUI('${p.id}','infra')" ${p.infra >= 100 ? "disabled" : ""}>🚂 Logística (R$${cInfra}bi)</button>
-                <button class="btn-secondary btn-sm" onclick="UI.construirUI('${p.id}','energia')">⚡ Usina (R$${cEnerg}bi)</button>
-                <button class="btn-secondary btn-sm" onclick="UI.construirUI('${p.id}','militar')" ${p.slotsMilit <= 0 ? "disabled" : ""}>🛡️ Base Bélica (R$${cMilit}bi)</button>
-              </div>
+// =====================================================================
+// TELEMETRIA CAUSAL E POPOVERS ANINHADOS
+// =====================================================================
+function abrirTelemetria(metrica, x, y) {
+    const E = window.Estado;
+    let html = '';
+    
+    if (metrica === 'inflacao') {
+        const precoAlim = E.mercadorias.find(m=>m.id==='alimentos').precoAtual;
+        const precoEner = E.mercadorias.find(m=>m.id==='energia').precoAtual;
+        const repasse = Math.max(0, (E.cambio - 5.20) * 0.6);
+        html = `
+            <h3>Decomposição: Inflação (${E.inflacao.toFixed(1)}%)</h3>
+            <div class="stat-row"><span>Pressão de Alimentos</span><span style="color:var(--warning);">+${(precoAlim * 0.08).toFixed(1)}%</span></div>
+            <div class="stat-row"><span>Pressão de Energia</span><span style="color:var(--warning);">+${(precoEner * 0.08).toFixed(1)}%</span></div>
+            <div class="stat-row"><span>Repasse Cambial (Dólar)</span><span style="color:var(--danger);">+${repasse.toFixed(1)}%</span></div>
+            <div class="stat-row"><span>Ancoragem pela Selic</span><span style="color:var(--br-green);">-${Math.abs((E.selic - 10.5) * 0.25).toFixed(1)}%</span></div>
+            <p class="muted" style="margin-top:15px; font-size:0.8rem;">A inflação corrói o poder de compra das classes baixas e aumenta a radicalização.</p>
+        `;
+    } else if (metrica === 'aprovacao') {
+        html = `<h3>Decomposição: Aprovação (${E.aprovacao.toFixed(1)}%)</h3>`;
+        for (let id in E.populacao) {
+            const p = E.populacao[id];
+            html += `<div class="stat-row"><span>${p.nome} (${p.popNacional}%)</span><span style="color:${p.satisfacao > 50 ? 'var(--br-green)' : 'var(--danger)'}">${p.satisfacao.toFixed(0)}%</span></div>`;
+        }
+    } else if (metrica === 'pib') {
+        html = `
+            <h3>Decomposição: PIB Anual</h3>
+            <div class="stat-row"><span>Crescimento Nominal</span><span>${E.crescimentoPib.toFixed(1)}%</span></div>
+            <div class="stat-row"><span>Freio Monetário (Selic)</span><span style="color:var(--danger);">-${((E.selic - 9.5) * 0.4).toFixed(1)}%</span></div>
+            <div class="stat-row"><span>Impulso de Infraestrutura</span><span style="color:var(--br-green);">+${(E.orcamento.infraestrutura * 0.12).toFixed(1)}%</span></div>
+            <p class="muted" style="margin-top:15px; font-size:0.8rem;">O crescimento depende do escoamento (Acesso ao Mercado) e da indústria.</p>
+        `;
+    } else if (metrica === 'cp') {
+        html = `
+            <h3>Capital Político (${E.capitalPolitico})</h3>
+            <p class="muted">O Capital Político é gerado pela aprovação popular e pela Casa Civil.</p>
+            <div class="stat-row"><span>Ganho Mensal</span><span style="color:var(--br-green);">+${Math.round(E.aprovacao / 12) + 3}</span></div>
+            <div class="stat-row"><span>Custo Médio de Lei</span><span style="color:var(--danger);">-25 a -40</span></div>
+        `;
+    } else {
+        html = `<h3>Telemetria: ${metrica.toUpperCase()}</h3><p class="muted">Detalhamento em desenvolvimento.</p>`;
+    }
+    
+    let popover = document.getElementById('telemetry-popover');
+    if(popover) {
+        popover.innerHTML = `<div class="card" style="box-shadow: 0 10px 30px rgba(0,0,0,0.8); border:1px solid var(--br-yellow);">${html}</div>`;
+        popover.style.display = 'block';
+        popover.style.left = Math.min(x, window.innerWidth - 350) + 'px';
+        popover.style.top = (y + 20) + 'px';
+        
+        setTimeout(() => {
+            document.addEventListener('click', function closePop(e) {
+                if(!popover.contains(e.target) && !e.target.classList.contains('kpi-inspect')) {
+                    popover.style.display = 'none';
+                    document.removeEventListener('click', closePop);
+                }
+            });
+        }, 100);
+    }
+}
+
+function renderizarAlertasPreditivos() {
+    const el = document.getElementById('telemetry-alerts');
+    if(!el) return;
+    const E = window.Estado;
+    let alertas = [];
+    
+    if (E.divida / E.pib > 0.80) alertas.push(`⚠️ DÍVIDA CRÍTICA (${((E.divida/E.pib)*100).toFixed(0)}% do PIB)`);
+    if (E.inflacao > 6.5) alertas.push(`⚠️ INFLAÇÃO ALTA (${E.inflacao.toFixed(1)}%)`);
+    if (E.defesa.estoqueMunicao < 40) alertas.push(`⚠️ MUNIÇÃO CRÍTICA (${E.defesa.estoqueMunicao}%)`);
+    if (E.temperaturaInstitucional > 65) alertas.push(`⚠️ RISCO DE CRISE INSTITUCIONAL`);
+    if (E.riscoPais > 400) alertas.push(`⚠️ RISCO-PAÍS ELEVADO (${E.riscoPais} pts)`);
+
+    el.innerHTML = alertas.map(a => `<span class="tag-pill" style="background:rgba(220,38,38,0.2); color:#f87171; margin-right:10px; font-size:0.8rem;">${a}</span>`).join('');
+}
+
+// =====================================================================
+// MAPA E TOPOLOGIA
+// =====================================================================
+function renderizarMapa(filtro) {
+    filtro = filtro || (document.getElementById('map-filter') ? document.getElementById('map-filter').value : 'lealdade');
+    const ufsPaths = document.querySelectorAll('.uf-path');
+    if (ufsPaths.length === 0) return;
+    const E = window.Estado;
+    
+    let min = 99999, max = -99999;
+    E.estados.forEach(est => {
+        let v = filtro === 'pib' ? est.provincias.reduce((a,p)=>a+(p.pop*p.infra),0) : (est[filtro] || 50);
+        if (v > max) max = v;
+        if (v < min) min = v;
+    });
+
+    E.estados.forEach(est => {
+        let path = document.getElementById(`BR-${est.uf}`);
+        if (!path) return;
+        
+        path.classList.remove('nivel-critico', 'nivel-baixo', 'nivel-medio', 'nivel-bom', 'nivel-otimo');
+        
+        let v = filtro === 'pib' ? est.provincias.reduce((a,p)=>a+(p.pop*p.infra),0) : (est[filtro] || 50);
+        let pct = max === min ? 0.5 : (v - min) / (max - min);
+        if(filtro === 'criminalidade') pct = 1 - pct; // Mais crime = vermelho
+
+        if (pct < 0.2) path.classList.add('nivel-critico');
+        else if (pct < 0.4) path.classList.add('nivel-baixo');
+        else if (pct < 0.6) path.classList.add('nivel-medio');
+        else if (pct < 0.8) path.classList.add('nivel-bom');
+        else path.classList.add('nivel-otimo');
+
+        if (!path.hasAttribute('data-bound')) {
+            path.setAttribute('data-bound', 'true');
+            path.addEventListener('click', () => selecionarEstado(est.uf, path));
+        }
+    });
+}
+
+function selecionarEstado(uf, pathElement) {
+    window.ufSelecionada = uf;
+    document.querySelectorAll('.uf-path').forEach(p => p.classList.remove('is-selected'));
+    if (pathElement) pathElement.classList.add('is-selected');
+
+    const E = window.Estado;
+    const est = E.estados.find(e => e.uf === uf);
+    
+    let provinciasHtml = est.provincias.map(prov => `
+        <div class="prov-card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                <strong style="color:var(--br-yellow);">${prov.nome}</strong>
+                <span class="tag-pill">Pop: ${prov.pop}M</span>
             </div>
-          `;
-        }).join("")}
-      </div>
+            <p class="muted" style="font-size:0.8rem; margin-bottom:10px;">Terreno: ${prov.terreno}</p>
+            
+            <div class="stat-row" style="font-size:0.8rem; border:none; padding:2px 0;"><span class="label">Infraestrutura</span> <span class="value">${prov.infra.toFixed(0)}/100</span></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${prov.infra}%; background:var(--br-blue-bright);"></div></div>
+            
+            <div class="stat-row" style="font-size:0.8rem; border:none; padding:2px 0; margin-top:5px;"><span class="label">Slots Civis</span> <span class="value" style="color:var(--br-green);">${prov.slotsCivis} livres</span></div>
+            <div class="stat-row" style="font-size:0.8rem; border:none; padding:2px 0;"><span class="label">Slots Militares</span> <span class="value" style="color:var(--danger);">${prov.slotsMilit} livres</span></div>
+            
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button class="btn-primary" style="font-size:0.75rem; flex:1;" onclick="window.construirProv('${prov.id}', 'civil')">Fábrica Civil (50)</button>
+                <button class="btn-danger" style="font-size:0.75rem; flex:1;" onclick="window.construirProv('${prov.id}', 'militar')">Fábrica Militar (80)</button>
+            </div>
+        </div>
+    `).join('');
+
+    document.getElementById('state-details').innerHTML = `
+        <div class="state-inspector">
+            <h3>${est.nome} <span class="uf-chip">${est.uf}</span></h3>
+            <div class="grid-2" style="margin-bottom:15px;">
+                <div>
+                    <p class="muted">Acesso ao Mercado</p>
+                    <strong>${est.acessoMercado}%</strong>
+                </div>
+                <div>
+                    <p class="muted">Balanço Energético</p>
+                    <strong>${est.balancoEnergia}%</strong>
+                </div>
+                <div>
+                    <p class="muted">Lealdade</p>
+                    <strong style="color:${est.lealdade > 50 ? 'var(--br-green)' : 'var(--danger)'}">${est.lealdade.toFixed(0)}%</strong>
+                </div>
+                <div>
+                    <p class="muted">Criminalidade</p>
+                    <strong style="color:${est.criminalidade > 50 ? 'var(--danger)' : 'var(--br-green)'}">${est.criminalidade.toFixed(0)}%</strong>
+                </div>
+            </div>
+            <h4 style="color:var(--br-yellow); margin-top:20px;">Províncias:</h4>
+            ${provinciasHtml}
+        </div>
     `;
-  },
+}
 
-  construirUI(provId, tipo) {
-    const res = window.Motor.construirProvincia(provId, tipo);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) {
-      window.Motor.salvar();
-      this.renderizarTudo();
-    }
-  },
+window.construirProv = function(provId, tipo) {
+    const res = window.Motor.construir(provId, tipo);
+    alert(res.msg);
+    if (res.sucesso) { atualizarTUDO(); window.Motor.salvar(); }
+};
 
-  // ===================================================================
-  // ABA ECONOMIA, CADEIAS PRODUTIVAS & MÉTODOS DE PRODUÇÃO
-  // ===================================================================
-  ajustarSelic(delta) {
+// =====================================================================
+// ECONOMIA AVANÇADA
+// =====================================================================
+function renderizarEconomiaAvancada() {
+    const el = document.getElementById('economy-controls');
+    if (!el) return;
     const E = window.Estado;
-    E.selic = Math.max(2.0, Math.min(25.0, +(E.selic + delta).toFixed(2)));
-    window.Motor.recalcularIndicadoresDerivados();
-    window.AudioSys.tocarEfeito("clique");
-    this.renderizarTudo();
-  },
 
-  ajustarImposto(chave, valor) {
-    window.Estado.impostos[chave] = parseFloat(valor);
-    window.Motor.recalcularIndicadoresDerivados();
-    this.renderizarHUD();
-    this.renderizarEconomia();
-  },
+    let mercHtml = E.mercadorias.map(m => {
+        let cor = m.precoAtual > 120 ? 'var(--danger)' : (m.precoAtual < 90 ? 'var(--br-green)' : 'var(--warning)');
+        return `
+            <div style="margin-bottom:10px; padding:10px; background:var(--bg-panel); border-radius:6px;">
+                <div style="display:flex; justify-content:space-between;">
+                    <span>${m.nome}</span>
+                    <span style="color:${cor}; font-weight:bold;">R$ ${m.precoAtual.toFixed(1)}</span>
+                </div>
+                <small class="muted">Oferta: ${m.oferta.toFixed(0)} / Demanda: ${m.demanda.toFixed(0)}</small>
+            </div>
+        `;
+    }).join('');
 
-  ajustarOrcamento(pasta, valor) {
-    window.Estado.orcamento[pasta] = parseFloat(valor);
-    window.Motor.recalcularIndicadoresDerivados();
-    this.renderizarHUD();
-    this.renderizarEconomia();
-  },
-
-  trocarMetodoUI(setor, metodoId) {
-    const res = window.Motor.trocarMetodoProducao(setor, metodoId);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) {
-      window.Motor.salvar();
-      this.renderizarTudo();
-    }
-  },
-
-  renderizarEconomia() {
-    const painel = document.getElementById("painel-economia") || document.getElementById("tab-economia");
-    if (!painel) return;
-    const E = window.Estado;
-    const D = window.DADOS_BRASIL;
-
-    const saldoMensal = E.receitaMensal - E.despesaMensal;
-    const qualMedia = E.estados.reduce((a, b) => a + b.qualificacao, 0) / E.estados.length;
-
-    const nomesPastas = {
-      saude: "Saúde (SUS)",
-      educacao: "Educação & Técnica",
-      infraestrutura: "Infraestrutura & Logística",
-      defesa: "Defesa Nacional",
-      seguranca: "Segurança & Fronteiras",
-      ciencia: "Ciência & Tecnologia",
-      social: "Assistência & Social"
-    };
-
-    painel.innerHTML = `
-      <div class="grid-2" style="margin-bottom:1.2rem">
-        <div class="card">
-          <h3>💰 Tripé Fiscal & Política Monetária (COPOM)</h3>
-          <div class="stat-row"><span class="label">Receita Mensal Estimada</span><span class="value" style="color:#4ee88a">+R$ ${E.receitaMensal.toFixed(1)} bi</span></div>
-          <div class="stat-row"><span class="label">Despesa Pastas + Previdência</span><span class="value">-R$ ${(E.despesaMensal - E.jurosDividaMensal).toFixed(1)} bi</span></div>
-          <div class="stat-row"><span class="label">Juros da Dívida Pública</span><span class="value" style="color:var(--warning)">-R$ ${E.jurosDividaMensal.toFixed(1)} bi</span></div>
-          <div class="stat-row">
-            <span class="label">Resultado Nominal Mensal</span>
-            <span class="value" style="color:${saldoMensal >= 0 ? "#4ee88a" : "#f87171"}">
-              ${saldoMensal >= 0 ? "+" : ""}R$ ${saldoMensal.toFixed(1)} bi
-            </span>
-          </div>
-          <div class="stat-row"><span class="label">Desemprego / Dívida Bruta</span><span class="value">${E.desemprego.toFixed(1)}% | R$ ${E.divida.toFixed(0)} bi</span></div>
-
-          <div class="sub-card" style="margin-top:0.9rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+    el.innerHTML = `
+        <div class="grid-2">
+            <div class="card">
+                <h3>Cadeias Produtivas</h3>
+                ${mercHtml}
+                <h4 style="margin-top:15px; color:var(--br-yellow);">Métodos de Produção Ativos</h4>
+                <div class="stat-row"><span>Indústria</span><span>${E.metodosAtivos.industria}</span></div>
+                <div class="stat-row"><span>Energia</span><span>${E.metodosAtivos.energia}</span></div>
+            </div>
             <div>
-              <strong>Taxa Básica Selic: <span class="mono" style="color:var(--br-yellow)">${E.selic.toFixed(2)}% a.a.</span></strong>
-              <div class="muted" style="font-size:0.76rem">Controla inflação e câmbio, mas encarece juros da dívida.</div>
-            </div>
-            <div style="display:flex;gap:0.4rem">
-              <button class="btn-secondary btn-sm" onclick="UI.ajustarSelic(-0.5)">-0,50%</button>
-              <button class="btn-secondary btn-sm" onclick="UI.ajustarSelic(0.5)">+0,50%</button>
-            </div>
-          </div>
-
-          <h4 style="font-size:0.84rem;color:var(--br-yellow);margin:0.9rem 0 0.4rem">CARGA TRIBUTÁRIA (%)</h4>
-          <div class="grid-2" style="gap:0.6rem">
-            ${[
-              ["consumo", "Imposto Consumo (IVA)"],
-              ["renda", "Imposto de Renda (IR)"],
-              ["corporativo", "Lucro Corporativo"],
-              ["importacao", "Tarifa Importação"]
-            ].map(([k, nome]) => `
-              <div>
-                <label>${nome}: <span class="val">${E.impostos[k]}%</span></label>
-                <input type="range" min="5" max="45" step="1" value="${E.impostos[k]}" oninput="UI.ajustarImposto('${k}', this.value)">
-              </div>
-            `).join("")}
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>📊 Orçamento Federal por Pasta (R$ bi/mês)</h3>
-          <p class="muted" style="margin-bottom:0.7rem">Qualificação Técnica Nacional Média: <strong class="mono">${qualMedia.toFixed(1)}%</strong></p>
-          ${Object.keys(nomesPastas).map(pasta => `
-            <div style="margin-bottom:0.62rem">
-              <label>${nomesPastas[pasta]}: <span class="val">R$ ${E.orcamento[pasta].toFixed(1)} bi/mês</span></label>
-              <input type="range" min="1" max="65" step="0.5" value="${E.orcamento[pasta]}" oninput="UI.ajustarOrcamento('${pasta}', this.value)">
-            </div>
-          `).join("")}
-        </div>
-      </div>
-
-      <div class="card" style="margin-bottom:1.2rem">
-        <h3>⚙️ Métodos de Produção Nacional (Custo: 10 CP por troca)</h3>
-        <div class="grid-3">
-          ${["energia", "industria", "agro"].map(setor => {
-            const lista = D.metodosProducao[setor];
-            const ativoId = E.metodosAtivos[setor];
-            return `
-              <div class="sub-card">
-                <strong style="text-transform:uppercase;color:var(--br-yellow);font-size:0.84rem">Setor: ${setor}</strong>
-                ${lista.map(m => {
-                  const ativo = m.id === ativoId;
-                  const bloqueado = m.reqTech && !E.tecnologiasDesbloqueadas.includes(m.reqTech);
-                  const alertaQual = qualMedia < m.reqQualificacao;
-                  return `
-                    <div style="margin-top:0.65rem;padding-top:0.6rem;border-top:1px dashed var(--border-soft)">
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
-                        <strong style="font-size:0.86rem">${m.nome}</strong>
-                        ${ativo ? `<span class="tag-pill">Ativo</span>` : (bloqueado ? `<span class="tag-pill warn">Requer Tech</span>` : `<button class="btn-primary btn-sm" onclick="UI.trocarMetodoUI('${setor}','${m.id}')">Adotar</button>`)}
-                      </div>
-                      <p class="muted" style="font-size:0.76rem;margin-top:0.2rem">${m.desc}</p>
-                      <small class="mono" style="color:${alertaQual ? "var(--warning)" : "var(--text-muted)"}">
-                        Qualificação exigida: ${m.reqQualificacao}% ${alertaQual ? "(Gargalo!)" : "✓"}
-                      </small>
+                <div class="card slider-card" style="margin-bottom:15px;">
+                    <h3>Controle Fiscal e Monetário</h3>
+                    <div class="form-group">
+                        <label>Taxa Selic <span class="val">${E.selic.toFixed(2)}%</span></label>
+                        <input type="range" min="2" max="20" step="0.25" value="${E.selic}" onchange="window.mudarSelic(this.value)">
                     </div>
-                  `;
-                }).join("")}
-              </div>
-            `;
-          }).join("")}
+                    <div class="form-group">
+                        <label>Imposto de Renda <span class="val">${E.impostos.renda}%</span></label>
+                        <input type="range" min="10" max="40" step="1" value="${E.impostos.renda}" onchange="window.mudarImposto('renda', this.value)">
+                    </div>
+                    <div class="form-group">
+                        <label>Imposto de Consumo <span class="val">${E.impostos.consumo}%</span></label>
+                        <input type="range" min="10" max="40" step="1" value="${E.impostos.consumo}" onchange="window.mudarImposto('consumo', this.value)">
+                    </div>
+                </div>
+                <div class="card">
+                    <h3>Orçamento (R$ bi/mês)</h3>
+                    <div class="stat-row"><span class="label">Receita</span> <span class="value" style="color:var(--br-green);">+${E.receitaMensal.toFixed(1)}</span></div>
+                    <div class="stat-row"><span class="label">Despesas (Custeio + Juros)</span> <span class="value" style="color:var(--danger);">-${E.despesaMensal.toFixed(1)}</span></div>
+                    <div class="stat-row"><span class="label">Juros da Dívida</span> <span class="value">-${E.jurosDividaMensal.toFixed(1)}</span></div>
+                    <div class="stat-row" style="border-top:1px solid var(--border); padding-top:5px; margin-top:5px;">
+                        <span class="label"><strong>Saldo</strong></span> 
+                        <span class="value" style="color:${E.receitaMensal - E.despesaMensal > 0 ? 'var(--br-green)' : 'var(--danger)'}; font-weight:bold;">
+                            ${(E.receitaMensal - E.despesaMensal).toFixed(1)}
+                        </span>
+                    </div>
+                </div>
+            </div>
         </div>
-      </div>
-
-      <div class="card">
-        <h3>🏭 Cadeias Produtivas & Preço Dinâmico — P = P₀ · (D/O)^α</h3>
-        <div class="grid-4">
-          ${E.mercadorias.map(m => {
-            const caro = m.precoAtual > 110;
-            const barato = m.precoAtual < 92;
-            const corPreco = caro ? "#f87171" : (barato ? "#4ee88a" : "var(--br-yellow)");
-            return `
-              <div class="sub-card">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <strong style="font-size:0.86rem">${m.nome}</strong>
-                  <span class="uf-chip">${m.categoria}</span>
-                </div>
-                <div class="stat-row" style="margin-top:0.4rem">
-                  <span class="label">Índice Preço</span>
-                  <span class="value" style="color:${corPreco}">${m.precoAtual.toFixed(1)}</span>
-                </div>
-                <div class="stat-row">
-                  <span class="label">Oferta / Demanda</span>
-                  <span class="value">${m.oferta.toFixed(0)} / ${m.demanda.toFixed(0)}</span>
-                </div>
-                <div class="stat-row">
-                  <span class="label">Depend. Externa</span>
-                  <span class="value">${m.importadoPct}%</span>
-                </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      </div>
     `;
-  },
+}
+window.mudarSelic = function(v) { window.Estado.selic = parseFloat(v); atualizarTUDO(); };
+window.mudarImposto = function(tipo, v) { window.Estado.impostos[tipo] = parseInt(v); atualizarTUDO(); };
 
-  // ===================================================================
-  // ABA FOCOS NACIONAIS & PESQUISA CIENTÍFICA
-  // ===================================================================
-  iniciarFocoUI(focoId) {
-    const res = window.Motor.iniciarFoco(focoId);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) {
-      window.Motor.salvar();
-      this.renderizarTudo();
+// =====================================================================
+// SOCIEDADE E CLASSES
+// =====================================================================
+function renderizarSociedadeAvancada() {
+    const el = document.getElementById('society-controls');
+    if (!el) return;
+    const E = window.Estado;
+
+    let html = '';
+    for (let id in E.populacao) {
+        let p = E.populacao[id];
+        let cor = p.satisfacao > 60 ? 'var(--br-green)' : (p.satisfacao < 40 ? 'var(--danger)' : 'var(--warning)');
+        html += `
+            <div class="card" style="padding:15px; margin-bottom:10px; border-left:4px solid ${cor};">
+                <div style="display:flex; justify-content:space-between;">
+                    <strong>${p.nome} (${p.popNacional}%)</strong>
+                    <span style="color:${cor};">${p.satisfacao.toFixed(0)}%</span>
+                </div>
+                <p class="muted" style="font-size:0.8rem; margin:5px 0;">Demanda: ${p.demanda}</p>
+                <div class="progress-track"><div class="progress-fill" style="width:${p.satisfacao}%; background:${cor};"></div></div>
+                <div style="display:flex; justify-content:space-between; margin-top:8px;">
+                    <small>Renda Média: R$ ${p.rendaAtual.toFixed(0)}</small>
+                    <small style="color:${p.radicalizacao > 50 ? 'var(--danger)' : 'inherit'};">Radicalização: ${p.radicalizacao.toFixed(0)}%</small>
+                </div>
+            </div>
+        `;
     }
-  },
+    el.innerHTML = `<div class="grid-2">${html}</div>`;
+}
 
-  iniciarPesquisaUI(techId) {
-    const res = window.Motor.iniciarPesquisa(techId);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) {
-      window.Motor.salvar();
-      this.renderizarTudo();
-    }
-  },
-
-  renderizarPesquisaEFocos() {
-    const painel = document.getElementById("painel-pesquisa") || document.getElementById("tab-pesquisa");
-    if (!painel) return;
+// =====================================================================
+// CONGRESSO E GABINETE
+// =====================================================================
+function renderizarCongressoAvancado() {
+    const el = document.getElementById('congress-benches');
+    if (!el) return;
     const E = window.Estado;
     const D = window.DADOS_BRASIL;
 
-    const focoAtivoObj = D.focosNacionais.find(f => f.id === E.focoAtual);
-    const techAtivaObj = D.tecnologias.find(t => t.id === E.pesquisaAtual);
-
-    painel.innerHTML = `
-      <div class="grid-2">
-        <div class="card">
-          <h3>🎯 Árvore de Focos Nacionais (Estratégia de Estado)</h3>
-          <div class="sub-card" style="margin-bottom:0.9rem">
-            ${focoAtivoObj
-              ? `<strong>Em execução:</strong> ${focoAtivoObj.nome} — <span class="mono" style="color:var(--br-yellow)">${E.turnosFocoRestantes} mês(es) restante(s)</span>`
-              : `<span class="muted">Nenhum Foco Nacional em andamento. Selecione uma diretriz abaixo:</span>`}
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:0.7rem">
-            ${D.focosNacionais.map(f => {
-              const concluido = E.focosConcluidos.includes(f.id);
-              const emCurso = E.focoAtual === f.id;
-              const reqOk = (f.req || []).every(r => E.focosConcluidos.includes(r));
-              return `
-                <div class="sub-card" style="border-left:4px solid ${concluido ? "#00c94a" : (emCurso ? "var(--br-yellow)" : "var(--border-bright)")}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-                    <strong>${f.nome} <span class="uf-chip">${f.ramo}</span></strong>
-                    ${concluido
-                      ? `<span class="tag-pill">Concluído</span>`
-                      : (emCurso
-                        ? `<span class="tag-pill warn">Em Curso</span>`
-                        : `<button class="btn-primary btn-sm" onclick="UI.iniciarFocoUI('${f.id}')" ${(!reqOk || E.focoAtual) ? "disabled" : ""}>Iniciar (${f.custoCP} CP • ${f.tempo}m)</button>`)}
-                  </div>
-                  <p class="muted" style="font-size:0.8rem;margin-top:0.3rem">${f.desc}</p>
-                  ${!reqOk ? `<small style="color:var(--warning)">Requer foco anterior concluído.</small>` : ""}
-                </div>
-              `;
-            }).join("")}
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>🔬 Pesquisa Científica & Inovação Industrial</h3>
-          <div class="sub-card" style="margin-bottom:0.9rem">
+    let bancadasHtml = E.congresso.bancadas.map(b => {
+        let distEcon = Math.abs(parseFloat(E.partido.econ) - b.ideologiaEcon);
+        let distSoc = Math.abs(parseFloat(E.partido.soc) - b.ideologiaSoc);
+        let chance = Math.max(0, 50 - (distEcon * 10 * (1 - b.pragmatismo)) - (distSoc * 10 * (1 - b.pragmatismo)));
+        return `
             <div class="stat-row">
-              <span class="label">Pontos de Pesquisa Acumulados</span>
-              <span class="value" style="color:var(--br-yellow)">${E.pontosPesquisa.toFixed(0)} pts</span>
+                <span>${b.nome}</span>
+                <span>${b.deputados + b.senadores} cadeiras <strong style="color:${chance > 50 ? 'var(--br-green)' : 'var(--danger)'}">(${chance.toFixed(0)}% apoio)</strong></span>
             </div>
-            ${techAtivaObj ? `
-              <div style="margin-top:0.4rem">
-                <strong>Pesquisando: ${techAtivaObj.nome}</strong> (${Math.min(100, Math.round((E.pontosPesquisa / techAtivaObj.custo) * 100))}%)
-                <div class="progress-track">
-                  <div class="progress-fill is-info" style="width:${Math.min(100, (E.pontosPesquisa / techAtivaObj.custo) * 100)}%"></div>
-                </div>
-              </div>
-            ` : `<span class="muted">Nenhuma pesquisa selecionada. O orçamento de Ciência gera pontos todo mês.</span>`}
-          </div>
+        `;
+    }).join('');
 
-          <div style="display:flex;flex-direction:column;gap:0.7rem">
-            ${D.tecnologias.map(t => {
-              const feita = E.tecnologiasDesbloqueadas.includes(t.id);
-              const ativa = E.pesquisaAtual === t.id;
-              return `
-                <div class="sub-card">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-                    <strong>${t.nome} <span class="uf-chip">${t.categoria}</span></strong>
-                    ${feita
-                      ? `<span class="tag-pill">Desbloqueada</span>`
-                      : (ativa
-                        ? `<span class="tag-pill info">Pesquisando</span>`
-                        : `<button class="btn-secondary btn-sm" onclick="UI.iniciarPesquisaUI('${t.id}')" ${E.pesquisaAtual ? "disabled" : ""}>Pesquisar (${t.custo} pts)</button>`)}
-                  </div>
-                  <p class="muted" style="font-size:0.8rem;margin-top:0.3rem">${t.desc}</p>
-                </div>
-              `;
-            }).join("")}
-          </div>
+    let leisHtml = D.leis.map(l => {
+        let ativa = E.leisAtivas.includes(l.id);
+        return `
+            <div class="prov-card">
+                <h4>${l.nome}</h4>
+                <p class="muted" style="font-size:0.8rem; margin-bottom:10px;">${l.desc}</p>
+                ${ativa ? `<button class="btn-secondary" disabled>Aprovada e em vigor</button>` : 
+                `<button class="btn-primary" onclick="window.abrirVotacaoLei('${l.id}')">Pautar Votação (Custo: ${l.custoCP} CP)</button>`}
+            </div>
+        `;
+    }).join('');
+
+    el.innerHTML = `
+        <div class="grid-2">
+            <div class="card">
+                <h3>Forças Políticas</h3>
+                ${bancadasHtml}
+            </div>
+            <div class="card">
+                <h3>Reformas e Leis</h3>
+                <p class="muted" style="margin-bottom:15px;">Capital Político Disponível: <strong>${E.capitalPolitico.toFixed(0)}</strong></p>
+                ${leisHtml}
+            </div>
         </div>
-      </div>
     `;
-  }
-});
-// =====================================================================
-// SOBERANIA 2026 — SOCIEDADE, POLÍTICA, DEFESA & EVENTOS (PARTE 3/3)
-// =====================================================================
+}
 
-Object.assign(window.UI, {
-
-  // ===================================================================
-  // ABA SOCIEDADE & ESTRATIFICAÇÃO (VICTORIA 3)
-  // ===================================================================
-  renderizarSociedade() {
-    const painel = document.getElementById("painel-sociedade") || document.getElementById("tab-sociedade");
-    if (!painel) return;
-    const E = window.Estado;
-
-    const classes = Object.values(E.populacao || {});
-    painel.innerHTML = `
-      <div class="card">
-        <div class="card-header-row">
-          <h3>👥 Estratificação Social, Padrão de Vida & Radicalização</h3>
-          <span class="tag-pill info">Aprovação Ponderada: ${E.aprovacao.toFixed(1)}%</span>
-        </div>
-        <p class="muted" style="margin-bottom:1rem">
-          Cada classe reage ao poder de compra real (renda vs. custo da cesta e impostos), emprego e políticas públicas. Satisfação abaixo de 42% eleva a radicalização.
-        </p>
-
-        <div class="grid-3">
-          ${classes.map(g => {
-            const corSat = g.satisfacao >= 55 ? "" : (g.satisfacao >= 40 ? "is-warning" : "is-danger");
-            const corRad = g.radicalizacao < 25 ? "is-info" : (g.radicalizacao < 45 ? "is-warning" : "is-danger");
-            return `
-              <div class="ig-card" style="border-left-color:${g.satisfacao >= 50 ? "var(--br-green)" : (g.satisfacao >= 38 ? "var(--warning)" : "var(--danger)")}">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
-                  <strong style="font-size:0.92rem">${g.nome}</strong>
-                  <span class="uf-chip">${g.popNacional}% pop</span>
-                </div>
-                <div class="muted" style="font-size:0.75rem;margin-top:0.2rem">Bancada/Grupo: ${g.grupoInteresse} • Nível: ${g.qualificacao}</div>
-
-                <div class="stat-row" style="margin-top:0.5rem">
-                  <span class="label">Renda Média Real</span>
-                  <span class="value">R$ ${Math.round(g.rendaAtual).toLocaleString("pt-BR")}</span>
-                </div>
-                <div class="stat-row">
-                  <span class="label">Padrão de Vida</span>
-                  <span class="value">${g.padraoVida}/100</span>
-                </div>
-
-                <div style="margin-top:0.45rem">
-                  <div style="display:flex;justify-content:space-between;font-size:0.76rem">
-                    <span>Satisfação</span><strong class="mono">${g.satisfacao.toFixed(0)}%</strong>
-                  </div>
-                  <div class="progress-track"><div class="progress-fill ${corSat}" style="width:${g.satisfacao}%"></div></div>
-                </div>
-
-                <div style="margin-top:0.45rem">
-                  <div style="display:flex;justify-content:space-between;font-size:0.76rem">
-                    <span>Radicalização</span><strong class="mono">${g.radicalizacao.toFixed(0)}%</strong>
-                  </div>
-                  <div class="progress-track"><div class="progress-fill ${corRad}" style="width:${g.radicalizacao}%"></div></div>
-                </div>
-
-                <div class="muted" style="font-size:0.75rem;margin-top:0.55rem">🎯 <em>${g.demanda}</em></div>
-              </div>
-            `;
-          }).join("")}
-        </div>
-      </div>
-    `;
-  },
-
-  // ===================================================================
-  // ABA CONGRESSO NACIONAL & GABINETE MINISTERIAL
-  // ===================================================================
-  selecionarLeiUI(leiId) {
-    this.leiSelecionada = leiId;
-    window.AudioSys.tocarEfeito("clique");
-    this.renderizarPolitica();
-  },
-
-  ajustarEmendasUI(val) {
-    this.emendasLei = parseInt(val, 10) || 0;
-    this.renderizarPolitica();
-  },
-
-  votarLeiUI() {
-    const res = window.Motor.votarLei(this.leiSelecionada, this.emendasLei);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) this.emendasLei = 0;
-    window.Motor.salvar();
-    this.renderizarTudo();
-  },
-
-  nomearMinistroUI(pastaId, candidatoId) {
-    const res = window.Motor.nomearMinistro(pastaId, candidatoId);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) {
-      window.Motor.salvar();
-      this.renderizarTudo();
-    }
-  },
-
-  renderizarPolitica() {
-    const painel = document.getElementById("painel-politica") || document.getElementById("tab-politica");
-    if (!painel) return;
+window.abrirVotacaoLei = function(id) {
     const E = window.Estado;
     const D = window.DADOS_BRASIL;
-
-    const sim = window.Motor.simularVotoLei(this.leiSelecionada, this.emendasLei);
-    const jaAprovada = E.leisAtivas.includes(this.leiSelecionada);
-
-    painel.innerHTML = `
-      ${E.riscoCPI >= 35 ? `
-        <div class="cpi-alert">
-          <h4>⚠️ ALERTA DE INSTABILIDADE INSTITUCIONAL — Risco de CPI: ${E.riscoCPI}%</h4>
-          <p class="muted">Baixa aprovação somada à perda de base no Congresso está alimentando pedidos de investigação parlamentar.</p>
-        </div>
-      ` : ""}
-
-      <div class="capital-politico-box">
-        <div>
-          <span class="muted">Capital Político:</span> <strong>${E.capitalPolitico} CP</strong>
-          <span class="muted" style="margin-left:1rem">Base Aliada Média:</span> <strong>${E.congressoApoio.toFixed(0)}%</strong>
-          <span class="muted" style="margin-left:1rem">Desgaste:</span> <strong style="color:${E.desgastePolitico > 15 ? "#f87171" : "var(--br-yellow)"}">${E.desgastePolitico} pts</strong>
-        </div>
-        <span class="tag-pill info">513 Deputados • 81 Senadores</span>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3>🏛️ Plenário & Votação Auditável</h3>
-          <div class="form-group">
-            <label>Projeto de Lei / Reforma em Pauta</label>
-            <select onchange="UI.selecionarLeiUI(this.value)">
-              ${D.leis.map(l => `
-                <option value="${l.id}" ${l.id === this.leiSelecionada ? "selected" : ""}>
-                  ${E.leisAtivas.includes(l.id) ? "✅ [SANCIONADA] " : ""}${l.nome} (${l.tipo} • ${l.custoCP} CP)
-                </option>
-              `).join("")}
-            </select>
-          </div>
-
-          ${sim ? `
-            <div class="sub-card" style="margin-bottom:0.8rem">
-              <p class="muted" style="font-size:0.82rem;margin-bottom:0.5rem">${sim.lei.desc}</p>
-              <label>Liberação de Emendas Parlamentares: <span class="val">${this.emendasLei} blocos (Custo: R$ ${(this.emendasLei * 1.5).toFixed(1)} bi)</span></label>
-              <input type="range" min="0" max="15" step="1" value="${this.emendasLei}" oninput="UI.ajustarEmendasUI(this.value)">
-
-              <div class="stat-row" style="margin-top:0.5rem">
-                <span class="label">Placar Projetado (Quórum: ${(sim.quorum * 100).toFixed(0)}%)</span>
-                <span class="value" style="color:${sim.aprovada ? "#4ee88a" : "#f87171"}">
-                  ${sim.votosSim}/${sim.totalCadeiras} votos (${(sim.pctSim * 100).toFixed(1)}%)
-                </span>
-              </div>
-
-              <div style="margin-top:0.6rem">
-                ${jaAprovada
-                  ? `<span class="tag-pill">Lei já sancionada e em vigor</span>`
-                  : `<button class="btn-primary" style="width:100%" onclick="UI.votarLeiUI()">Pautar Votação no Plenário (${sim.lei.custoCP} CP)</button>`}
-              </div>
-            </div>
-
-            <h4 style="font-size:0.82rem;color:var(--br-yellow);margin-bottom:0.4rem">AUDITORIA POR BANCADA PARLAMENTAR</h4>
-            ${sim.detalhesBancadas.map(b => `
-              <div class="vote-breakdown">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <strong>${b.nome} (${b.cadeiras} cadeiras)</strong>
-                  <span class="tag-pill ${b.apoia ? "" : "danger"}">${b.apoia ? "VOTA SIM" : "VOTA NÃO"} (${b.scoreTotal >= 0 ? "+" : ""}${b.scoreTotal})</span>
-                </div>
-                <div class="muted" style="font-size:0.74rem;margin-top:0.25rem">
-                  Ideologia: ${b.scoreIdeologia >= 0 ? "+" : ""}${b.scoreIdeologia} | Grupos: ${b.scoreGrupos >= 0 ? "+" : ""}${b.scoreGrupos} | Articulação: +${b.scoreArticulacao} | Ruas: ${b.scorePopular >= 0 ? "+" : ""}${b.scorePopular}
-                </div>
-              </div>
-            `).join("")}
-          ` : ""}
-        </div>
-
-        <div class="card">
-          <h3>👔 Gabinete Ministerial (Competência vs. Votos)</h3>
-          <p class="muted" style="margin-bottom:0.85rem">
-            Trocar um ministro custa <strong>15 CP</strong>. Perfis técnicos entregam eficiência fiscal e obras mais baratas; perfis políticos garantem votos no Congresso, mas elevam o risco ético.
-          </p>
-
-          <div style="display:flex;flex-direction:column;gap:0.8rem">
-            ${D.ministerios.map(pasta => {
-              const atual = window.Motor.getMinistro(pasta.id);
-              const opcoes = D.candidatosMinistros.filter(c => c.pasta === pasta.id);
-              return `
-                <div class="sub-card">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
-                    <strong style="color:var(--br-yellow)">${pasta.nome}</strong>
-                    <span class="uf-chip">${atual ? atual.perfil : ""}</span>
-                  </div>
-                  <select onchange="UI.nomearMinistroUI('${pasta.id}', this.value)">
-                    ${opcoes.map(c => `
-                      <option value="${c.id}" ${c.id === E.gabinete[pasta.id] ? "selected" : ""}>
-                        ${c.nome} — Comp: ${c.competencia} | Votos: +${c.votosBonus} | Risco: ${c.riscoEscandalo}%
-                      </option>
-                    `).join("")}
-                  </select>
-                  ${atual ? `<p class="muted" style="font-size:0.78rem;margin-top:0.4rem">${atual.desc}</p>` : ""}
-                </div>
-              `;
-            }).join("")}
-          </div>
-        </div>
-      </div>
-    `;
-  },
-
-  // ===================================================================
-  // ABA DEFESA NACIONAL, DOUTRINAS & TEATROS (HOI4)
-  // ===================================================================
-  mudarDoutrinaUI(id) {
-    const res = window.Motor.mudarDoutrina(id);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) { window.Motor.salvar(); this.renderizarTudo(); }
-  },
-
-  mudarPosturaUI(teatroId, postura) {
-    const res = window.Motor.mudarPosturaTeatro(teatroId, postura);
-    window.AudioSys.tocarEfeito("clique");
-    this.notificar(res.msg, "ok");
-    window.Motor.salvar();
-    this.renderizarDefesa();
-  },
-
-  reaparelharUI() {
-    const res = window.Motor.reaparelharForcas();
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) { window.Motor.salvar(); this.renderizarTudo(); }
-  },
-
-  renderizarDefesa() {
-    const painel = document.getElementById("painel-defesa") || document.getElementById("tab-defesa");
-    if (!painel) return;
-    const E = window.Estado;
-    const def = E.defesa;
-    if (!def) return;
-
-    painel.innerHTML = `
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-header-row">
-            <h3>🛡️ Estado-Maior & Prontidão Bélica</h3>
-            <button class="btn-primary btn-sm" onclick="UI.reaparelharUI()">Reaparelhar Estoques (R$ 20 bi)</button>
-          </div>
-
-          <div class="sub-card" style="margin-bottom:0.9rem">
-            <div class="stat-row"><span class="label">Prontidão Operacional Geral</span><span class="value">${def.prontidaoGeral.toFixed(0)}%</span></div>
-            <div style="margin-top:0.5rem">
-              <div style="display:flex;justify-content:space-between;font-size:0.78rem"><span>Estoque de Munição</span><strong class="mono">${def.estoqueMunicao.toFixed(0)}%</strong></div>
-              <div class="progress-track"><div class="progress-fill ${def.estoqueMunicao < 40 ? "is-danger" : ""}" style="width:${def.estoqueMunicao}%"></div></div>
-            </div>
-            <div style="margin-top:0.5rem">
-              <div style="display:flex;justify-content:space-between;font-size:0.78rem"><span>Reserva de Combustível</span><strong class="mono">${def.estoqueCombustivel.toFixed(0)}%</strong></div>
-              <div class="progress-track"><div class="progress-fill ${def.estoqueCombustivel < 40 ? "is-danger" : "is-info"}" style="width:${def.estoqueCombustivel}%"></div></div>
-            </div>
-          </div>
-
-          <div class="grid-3" style="margin-bottom:0.9rem">
-            ${def.forcas.map(f => `
-              <div class="sub-card">
-                <strong style="font-size:0.86rem">${f.nome}</strong>
-                <div class="muted" style="font-size:0.76rem">Efetivo: ${f.efetivo}</div>
-                <div class="stat-row" style="margin-top:0.3rem"><span class="label">Prontidão</span><span class="value">${f.prontidao}%</span></div>
-              </div>
-            `).join("")}
-          </div>
-
-          <h4 style="font-size:0.84rem;color:var(--br-yellow);margin-bottom:0.45rem">DOUTRINA MILITAR ATIVA (TROCA: 15 CP)</h4>
-          <div style="display:flex;flex-direction:column;gap:0.55rem">
-            ${def.doutrinas.map(d => {
-              const ativa = def.doutrinaAtiva === d.id;
-              return `
-                <div class="sub-card" style="border-left:4px solid ${ativa ? "var(--br-green)" : "var(--border)"}">
-                  <div style="display:flex;justify-content:space-between;align-items:center">
-                    <strong>${d.nome}</strong>
-                    ${ativa ? `<span class="tag-pill">Em Vigor</span>` : `<button class="btn-secondary btn-sm" onclick="UI.mudarDoutrinaUI('${d.id}')">Adotar (15 CP)</button>`}
-                  </div>
-                  <p class="muted" style="font-size:0.78rem;margin-top:0.25rem">${d.desc}</p>
-                </div>
-              `;
-            }).join("")}
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>🧭 Teatros de Operações & Diretrizes Territoriais</h3>
-          <p class="muted" style="margin-bottom:0.85rem">Ajuste a postura operacional das Forças Armadas em cada zona estratégica do território nacional.</p>
-          <div style="display:flex;flex-direction:column;gap:0.75rem">
-            ${def.teatros.map(t => `
-              <div class="sub-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
-                  <strong>${t.nome}</strong>
-                  <span class="tag-pill ${t.tensao > 40 ? "warn" : "info"}">Tensão: ${t.tensao}%</span>
-                </div>
-                <select onchange="UI.mudarPosturaUI('${t.id}', this.value)">
-                  ${["Patrulha de Fronteira", "Escolta Marítima", "Vigilância Padrão", "Apoio Inteligência", "Prontidão Máxima"].map(p => `
-                    <option value="${p}" ${t.postura === p ? "selected" : ""}>Diretriz: ${p}</option>
-                  `).join("")}
-                </select>
-              </div>
-            `).join("")}
-          </div>
-        </div>
-      </div>
-    `;
-  },
-
-  // ===================================================================
-  // ABA DIPLOMACIA & INTELIGÊNCIA (ITAMARATY + ABIN)
-  // ===================================================================
-  melhorarRelacaoUI(id) {
-    const res = window.Motor.melhorarRelacao(id);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) { window.Motor.salvar(); this.renderizarTudo(); }
-  },
-
-  acordoComercialUI(id) {
-    const res = window.Motor.fazerAcordoComercial(id);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) { window.Motor.salvar(); this.renderizarTudo(); }
-  },
-
-  iniciarAbinUI(id) {
-    const res = window.Motor.iniciarOperacaoAbin(id);
-    window.AudioSys.tocarEfeito(res.sucesso ? "carimbo" : "alerta");
-    this.notificar(res.msg, res.sucesso ? "ok" : "warn");
-    if (res.sucesso) { window.Motor.salvar(); this.renderizarTudo(); }
-  },
-
-  renderizarDiplomacia() {
-    const painel = document.getElementById("painel-diplomacia") || document.getElementById("tab-diplomacia");
-    if (!painel) return;
-    const E = window.Estado;
-    const D = window.DADOS_BRASIL;
-
-    painel.innerHTML = `
-      <div class="grid-2">
-        <div class="card">
-          <h3>🌐 Itamaraty & Relações Comerciais</h3>
-          <div style="display:flex;flex-direction:column;gap:0.75rem">
-            ${E.paises.map(p => `
-              <div class="sub-card">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <strong>${p.nome}</strong>
-                  <span class="uf-chip">Saldo: ${p.saldoComercial}</span>
-                </div>
-                <div class="muted" style="font-size:0.76rem;margin:0.25rem 0">Pauta crítica: ${p.dependencia}</div>
-                <div style="margin:0.4rem 0">
-                  <div style="display:flex;justify-content:space-between;font-size:0.76rem"><span>Relações Diplomáticas</span><strong class="mono">${p.relacao}/100</strong></div>
-                  <div class="progress-track"><div class="progress-fill ${p.relacao < 45 ? "is-danger" : ""}" style="width:${p.relacao}%"></div></div>
-                </div>
-                <div style="display:flex;gap:0.45rem;margin-top:0.55rem;flex-wrap:wrap">
-                  <button class="btn-secondary btn-sm" onclick="UI.melhorarRelacaoUI('${p.id}')">🤝 Cúpula (+10 Rel • 15 CP)</button>
-                  <button class="btn-primary btn-sm" onclick="UI.acordoComercialUI('${p.id}')" ${p.relacao < 60 ? "disabled" : ""}>🚢 Acordo Comercial (Rel ≥ 60)</button>
-                </div>
-              </div>
-            `).join("")}
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>🕵️ Agência Brasileira de Inteligência (ABIN)</h3>
-          <p class="muted" style="margin-bottom:0.85rem">Operações estratégicas de proteção de fronteiras, infraestrutura crítica e contraespionagem.</p>
-          <div style="display:flex;flex-direction:column;gap:0.75rem">
-            ${D.operacoesAbin.map(op => {
-              const ativa = (E.operacoesAtivasAbin || []).find(x => x.id === op.id);
-              return `
-                <div class="sub-card" style="border-left:4px solid ${ativa ? "var(--br-yellow)" : "var(--border)"}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
-                    <strong>${op.nome}</strong>
-                    ${ativa
-                      ? `<span class="tag-pill warn">Ativa (${ativa.restantes}m)</span>`
-                      : `<button class="btn-primary btn-sm" onclick="UI.iniciarAbinUI('${op.id}')">Autorizar (R$${op.custoCaixa}bi • ${op.custoCP}CP)</button>`}
-                  </div>
-                  <p class="muted" style="font-size:0.78rem;margin-top:0.3rem">${op.desc}</p>
-                </div>
-              `;
-            }).join("")}
-          </div>
-        </div>
-      </div>
-    `;
-  },
-
-  // ===================================================================
-  // DIÁRIO OFICIAL (LOGS) & MODAL DE CRISES
-  // ===================================================================
-  renderizarLogs() {
-    const painel = document.getElementById("painel-logs") || document.getElementById("tab-logs");
-    if (!painel) return;
-    const logs = window.Estado.logs || [];
-    painel.innerHTML = `
-      <div class="card">
-        <h3>📰 Diário Oficial & Registro de Decisões</h3>
-        <ul class="log-list">
-          ${logs.slice(0, 40).map(item => `<li>${item}</li>`).join("")}
-        </ul>
-      </div>
-    `;
-  },
-
-  verificarModalEvento() {
-    const modal = document.getElementById("modal-evento");
-    if (!modal) return;
-    const eventos = window.Estado.eventosAtivos || [];
-    if (eventos.length === 0) {
-      modal.style.display = "none";
-      return;
+    const l = D.leis.find(x => x.id === id);
+    
+    if (E.capitalPolitico < l.custoCP) {
+        alert("Capital Político insuficiente.");
+        return;
     }
 
-    const ev = eventos[0];
-    modal.style.display = "flex";
+    // Simula os votos
+    let votosSim = 0, votosNao = 0;
+    let bancadasVotos = [];
+
+    E.congresso.bancadas.forEach(b => {
+        let distEcon = Math.abs(l.eixoEcon - b.ideologiaEcon);
+        let distSoc = Math.abs(l.eixoSoc - b.ideologiaSoc);
+        let chance = Math.max(0, 50 - (distEcon * 15) - (distSoc * 15) + (b.pragmatismo * E.capitalPolitico * 0.2));
+        let votouSim = Math.random() * 100 < chance;
+        if (votouSim) votosSim += (b.deputados + b.senadores);
+        else votosNao += (b.deputados + b.senadores);
+        
+        bancadasVotos.push({ nome: b.nome, sim: votouSim });
+    });
+
+    let aprovada = votosSim > votosNao;
+
+    let votosHtml = bancadasVotos.map(b => `
+        <div class="stat-row" style="color:${b.sim ? 'var(--br-green)' : 'var(--danger)'};">
+            <span>${b.nome}</span>
+            <strong>${b.sim ? 'SIM' : 'NÃO'}</strong>
+        </div>
+    `).join('');
+
+    let modal = document.getElementById('modal-evento');
     modal.innerHTML = `
-      <div class="evento-card">
-        <span class="tag-pill warn" style="margin-bottom:0.5rem">⚡ CRISE NACIONAL EM ANDAMENTO</span>
-        <h2>${ev.titulo}</h2>
-        <p>${ev.desc}</p>
-        <div>
-          ${ev.opcoes.map((op, idx) => `
-            <button class="btn-primary" onclick="UI.responderEventoUI(${idx})">➤ ${op.texto}</button>
-          `).join("")}
+        <div class="evento-card" style="max-width:600px;">
+            <h2>Votação: ${l.nome}</h2>
+            <p class="muted" style="margin-bottom:15px;">A Câmara e o Senado se reuniram para decidir o destino desta reforma.</p>
+            <div style="text-align:left; margin-bottom:15px;">${votosHtml}</div>
+            <h3 style="color:${aprovada ? 'var(--br-green)' : 'var(--danger)'}; font-size:2rem;">${aprovada ? 'APROVADA' : 'REJEITADA'}</h3>
+            <p style="margin-bottom:15px;">${votosSim} votos a favor, ${votosNao} contra.</p>
+            <button class="btn-primary" onclick="window.confirmarVotacao('${id}', ${aprovada})">Entendido</button>
         </div>
-      </div>
     `;
-  },
+    modal.style.display = 'flex';
+};
 
-  responderEventoUI(idx) {
-    window.Motor.resolverEvento(idx);
-    window.AudioSys.tocarEfeito("carimbo");
-    window.Motor.salvar();
-    this.renderizarTudo();
-  }
-});
-
-// =====================================================================
-// INICIALIZAÇÃO AUTOMÁTICA DA PÁGINA
-// =====================================================================
-window.addEventListener("DOMContentLoaded", () => {
-  const sEcon = document.getElementById("slider-econ");
-  const lEcon = document.getElementById("label-econ");
-  if (sEcon && lEcon) {
-    sEcon.addEventListener("input", () => {
-      const v = parseFloat(sEcon.value);
-      lEcon.textContent = v < -0.5 ? `Desenvolvimentista (${v})` : (v > 0.5 ? `Liberal de Mercado (+${v})` : `Centro Pragmático (${v})`);
-    });
-  }
-
-  const sSoc = document.getElementById("slider-soc");
-  const lSoc = document.getElementById("label-soc");
-  if (sSoc && lSoc) {
-    sSoc.addEventListener("input", () => {
-      const v = parseFloat(sSoc.value);
-      lSoc.textContent = v < -0.5 ? `Progressista (${v})` : (v > 0.5 ? `Conservador (+${v})` : `Moderado (${v})`);
-    });
-  }
-
-  const filtroSelect = document.getElementById("filtro-mapa");
-  if (filtroSelect) {
-    filtroSelect.addEventListener("change", (e) => window.UI.mudarFiltroMapa(e.target.value));
-  }
-
-  document.addEventListener("click", (e) => {
-    const pop = document.getElementById("telemetry-popover");
-    if (pop && pop.style.display === "block" && !pop.contains(e.target) && !e.target.closest(".kpi-inspect")) {
-      window.UI.fecharCausal();
+window.confirmarVotacao = function(id, aprovada) {
+    const E = window.Estado;
+    const l = window.DADOS_BRASIL.leis.find(x => x.id === id);
+    
+    if (aprovada) {
+        E.capitalPolitico -= l.custoCP;
+        E.leisAtivas.push(id);
+        E.logs.unshift(`LEI APROVADA: ${l.nome}`);
+    } else {
+        E.capitalPolitico -= Math.floor(l.custoCP * 0.5);
+        E.logs.unshift(`LEI REJEITADA: ${l.nome}`);
     }
-  });
-});
+    
+    document.getElementById('modal-evento').style.display = 'none';
+    atualizarTUDO();
+    window.Motor.salvar();
+};
+
+// =====================================================================
+// GABINETE MINISTERIAL (TROCA DE MINISTROS)
+// =====================================================================
+function renderizarGabinete() {
+    const el = document.getElementById('congress-benches'); // Vou colocar junto com o congresso
+    const E = window.Estado;
+    const D = window.DADOS_BRASIL;
+    
+    let gabineteHtml = D.ministerios.map(m => {
+        let candId = E.gabinete[m.id];
+        let cand = D.candidatosMinistros.find(c => c.id === candId);
+        return `
+            <div class="prov-card">
+                <strong style="color:var(--br-yellow);">${m.nome}</strong>
+                <p style="font-size:0.9rem; margin:5px 0;">${cand.nome} <span class="tag-pill">${cand.perfil}</span></p>
+                <p class="muted" style="font-size:0.75rem; margin-bottom:10px;">${cand.desc}</p>
+                <button class="btn-secondary" onclick="window.abrirTrocaMinistro('${m.id}')">Substituir Ministro</button>
+            </div>
+        `;
+    }).join('');
+
+    // Adiciona na aba do congresso
+    let divGab = document.createElement('div');
+    divGab.className = 'card';
+    divGab.style.marginTop = '20px';
+    divGab.innerHTML = `<h3>Gabinete Ministerial</h3><div class="grid-2">${gabineteHtml}</div>`;
+    
+    if (!document.getElementById('gabinete-container')) {
+        divGab.id = 'gabinete-container';
+        document.getElementById('tab-congresso').appendChild(divGab);
+    } else {
+        document.getElementById('gabinete-container').innerHTML = `<h3>Gabinete Ministerial</h3><div class="grid-2">${gabineteHtml}</div>`;
+    }
+}
+
+window.abrirTrocaMinistro = function(pastaId) {
+    const D = window.DADOS_BRASIL;
+    let cands = D.candidatosMinistros.filter(c => c.pasta === pastaId);
+    
+    let html = cands.map(c => `
+        <div class="prov-card" style="cursor:pointer;" onclick="window.confirmarTrocaMinistro('${pastaId}', '${c.id}')">
+            <strong>${c.nome}</strong> <span class="tag-pill">${c.perfil}</span>
+            <p class="muted" style="font-size:0.8rem; margin-top:5px;">${c.desc}</p>
+        </div>
+    `).join('');
+    
+    let modal = document.getElementById('modal-evento');
+    modal.innerHTML = `
+        <div class="evento-card" style="max-width:600px;">
+            <h2>Escolher Ministro</h2>
+            <div style="text-align:left; margin-top:15px;">${html}</div>
+            <button class="btn-secondary" style="margin-top:15px;" onclick="document.getElementById('modal-evento').style.display='none'">Cancelar</button>
+        </div>
+    `;
+    modal.style.display = 'flex';
+};
+
+window.confirmarTrocaMinistro = function(pastaId, candId) {
+    window.Estado.gabinete[pastaId] = candId;
+    document.getElementById('modal-evento').style.display = 'none';
+    atualizarTUDO();
+    window.Motor.salvar();
+};
+
+// =====================================================================
+// FOCOS E PESQUISA
+// =====================================================================
+function renderizarFocosAvancado() {
+    const el = document.getElementById('focos-container');
+    if (!el) return;
+    const E = window.Estado;
+    const D = window.DADOS_BRASIL;
+
+    let focosHtml = D.focosNacionais.map(f => {
+        let done = E.focosConcluidos.includes(f.id);
+        let ativo = E.focoAtual === f.id;
+        return `
+            <div class="prov-card">
+                <h4>${f.nome} <small class="muted">(${f.ramo})</small></h4>
+                <p class="muted" style="font-size:0.8rem;">${f.desc}</p>
+                ${done ? '<button disabled class="btn-secondary">Concluído</button>' : 
+                 ativo ? `<button disabled class="btn-primary">Em andamento (${E.turnosFocoRestantes}m)</button>` :
+                 `<button class="btn-primary" onclick="window.iniciarFoco('${f.id}')">Iniciar (${f.custoCP} CP)</button>`}
+            </div>
+        `;
+    }).join('');
+
+    let techHtml = D.tecnologias.map(t => {
+        let done = E.tecnologiasDesbloqueadas.includes(t.id);
+        let ativo = E.pesquisaAtual === t.id;
+        return `
+            <div class="prov-card">
+                <h4>${t.nome}</h4>
+                <p class="muted" style="font-size:0.8rem;">Custo: ${t.custo} pts</p>
+                ${done ? '<button disabled class="btn-secondary">Pesquisado</button>' : 
+                 ativo ? '<button disabled class="btn-primary">Pesquisando...</button>' :
+                 `<button class="btn-secondary" onclick="window.iniciarTech('${t.id}')">Pesquisar</button>`}
+            </div>
+        `;
+    }).join('');
+
+    el.innerHTML = `
+        <div class="grid-2">
+            <div class="card"><h3>Focos Nacionais</h3>${focosHtml}</div>
+            <div class="card"><h3>Pesquisa</h3><p>Pontos: ${E.pontosPesquisa.toFixed(0)}</p>${techHtml}</div>
+        </div>
+    `;
+}
+window.iniciarFoco = function(id) { const res = window.Motor.iniciarFoco(id); alert(res.msg); atualizarTUDO(); };
+window.iniciarTech = function(id) { const res = window.Motor.iniciarPesquisa(id); alert(res.msg); atualizarTUDO(); };
+
+// =====================================================================
+// DEFESA E TEATROS
+// =====================================================================
+function renderizarDefesaAvancada() {
+    const el = document.getElementById('defense-overview');
+    if (!el) return;
+    const E = window.Estado;
+    const d = E.defesa;
+
+    let forcas = d.forcas.map(f => `<div class="stat-row"><span>${f.nome}</span><span>${f.prontidao}%</span></div>`).join('');
+    
+    let doutrinas = d.doutrinas.map(dout => `
+        <div class="prov-card" style="border-left:3px solid ${d.doutrinaAtiva === dout.id ? 'var(--br-green)' : 'var(--border)'};">
+            <h4>${dout.nome}</h4>
+            <p class="muted" style="font-size:0.8rem;">${dout.desc}</p>
+            ${d.doutrinaAtiva === dout.id ? '<button disabled class="btn-primary">Ativa</button>' : 
+            `<button class="btn-secondary" onclick="window.mudarDoutrina('${dout.id}')">Adotar Doutrina</button>`}
+        </div>
+    `).join('');
+
+    el.innerHTML = `
+        <div class="grid-2">
+            <div class="card">
+                <h3>Forças Armadas</h3>
+                <p>Prontidão: ${d.prontidaoGeral.toFixed(0)}% | Munição: ${d.estoqueMunicao.toFixed(0)}%</p>
+                ${forcas}
+            </div>
+            <div class="card">
+                <h3>Doutrina Militar</h3>
+                ${doutrinas}
+            </div>
+        </div>
+    `;
+}
+window.mudarDoutrina = function(id) {
+    window.Estado.defesa.doutrinaAtiva = id;
+    atualizarTUDO(); window.Motor.salvar();
+};
+
+// =====================================================================
+// DIPLOMACIA E ABIN
+// =====================================================================
+function renderizarDiplomaciaAvancada() {
+    const el = document.getElementById('diplo-container');
+    if (!el) return;
+    const E = window.Estado;
+
+    let paises = E.paises.map(p => `
+        <div class="prov-card">
+            <h4>${p.nome}</h4>
+            <div class="stat-row"><span>Relação</span><span>${p.relacao}%</span></div>
+            <div class="stat-row"><span>Dependência</span><span>${p.dependencia}</span></div>
+            <div class="stat-row"><span>Saldo</span><span>${p.saldoComercial}</span></div>
+        </div>
+    `).join('');
+
+    let abinHtml = window.DADOS_BRASIL.operacoesAbin.map(op => {
+        let ativa = E.operacoesAtivasAbin.some(a => a.id === op.id);
+        return `
+            <div class="prov-card">
+                <h4>${op.nome}</h4>
+                <p class="muted" style="font-size:0.8rem;">${op.desc}</p>
+                ${ativa ? '<button disabled class="btn-primary">Em Execução</button>' :
+                `<button class="btn-secondary" onclick="window.iniciarAbin('${op.id}')">Iniciar (${op.custoCaixa}bi / ${op.custoCP} CP)</button>`}
+            </div>
+        `;
+    }).join('');
+
+    el.innerHTML = `
+        <div class="grid-2">
+            <div class="card"><h3>Geopolítica</h3>${paises}</div>
+            <div class="card"><h3>Operações da ABIN</h3>${abinHtml}</div>
+        </div>
+    `;
+}
+window.iniciarAbin = function(id) {
+    const E = window.Estado;
+    const op = window.DADOS_BRASIL.operacoesAbin.find(o => o.id === id);
+    if (E.tesouro < op.custoCaixa || E.capitalPolitico < op.custoCP) { alert("Recursos insuficientes."); return; }
+    E.tesouro -= op.custoCaixa; E.capitalPolitico -= op.custoCP;
+    E.operacoesAtivasAbin.push({ id: op.id, restantes: op.duracao });
+    atualizarTUDO(); window.Motor.salvar();
+};
+
+// =====================================================================
+// DIÁRIO E EVENTOS
+// =====================================================================
+function renderizarDiario() {
+    const el = document.getElementById('diario-container');
+    if (!el) return;
+    const E = window.Estado;
+    el.innerHTML = `<div class="card"><h3>Diário Oficial da União</h3><ul class="log-list">${E.logs.slice(0, 25).map(l => `<li>${l}</li>`).join('')}</ul></div>`;
+}
+
+function checarEventosAtivos() {
+    const E = window.Estado;
+    if (E.eventosAtivos.length > 0) {
+        const ev = E.eventosAtivos[0];
+        let botoes = ev.opcoes.map((op, i) => `<button class="btn-primary" onclick="window.resolverEvUI(${i})" style="margin-top:10px;">${op.texto}</button>`).join('');
+        let modal = document.getElementById('modal-evento');
+        modal.innerHTML = `<div class="evento-card" style="padding:30px;"><h2>${ev.titulo}</h2><p>${ev.desc}</p>${botoes}</div>`;
+        modal.style.display = 'flex';
+    }
+}
+window.resolverEvUI = function(index) {
+    window.Motor.resolverEvento(index);
+    document.getElementById('modal-evento').style.display = 'none';
+    atualizarTUDO();
+};
