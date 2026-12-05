@@ -1,85 +1,83 @@
 /**
- * SOBERANIA 2026 - MOTOR DO JOGO (v0.4 - Defesa & Geopolítica)
+ * SOBERANIA 2026 - MOTOR DO JOGO (v1.0 - Simulação Profunda)
  */
 
 const NOMES_FORCA = { exercito: 'Exército', marinha: 'Marinha', aeronautica: 'Aeronáutica' };
 
-// Tabela de eventos: só dados (sem funções), pra poder ser salva no localStorage sem quebrar.
 const EVENTOS_DB = {
     'crise_petroleo': {
-        titulo: 'Choque do Petróleo',
-        desc: 'Preço do barril disparou no mercado internacional.',
-        opcoes: [
-            { texto: 'Subsidiar combustível (R$ 10bi)', efeitoId: 'subsidiar_petroleo' },
-            { texto: 'Deixar o mercado agir', efeitoId: 'mercado_petroleo' }
-        ]
+        titulo: 'Choque do Petróleo', desc: 'Preço do barril disparou no mercado internacional.',
+        opcoes: [{ texto: 'Subsidiar combustível (R$ 10bi)', efeitoId: 'subsidiar_petroleo' }, { texto: 'Deixar o mercado agir', efeitoId: 'mercado_petroleo' }]
     },
     'greve_geral': {
-        titulo: 'Greve Geral',
-        desc: 'Sindicatos pararam o país em protesto.',
-        opcoes: [
-            { texto: 'Negociar (R$ 5bi)', efeitoId: 'negociar_greve' },
-            { texto: 'Força policial', efeitoId: 'reprimir_greve' }
-        ]
+        titulo: 'Greve Geral', desc: 'Sindicatos pararam o país em protesto.',
+        opcoes: [{ texto: 'Negociar (R$ 5bi)', efeitoId: 'negociar_greve' }, { texto: 'Força policial', efeitoId: 'reprimir_greve' }]
+    },
+    'mensalao': {
+        titulo: 'Mensalão', desc: 'Um escândalo de compra de votos estourou na imprensa.',
+        opcoes: [{ texto: 'Abafar com Capital Político (50 CP)', efeitoId: 'abafar_mensalao' }, { texto: 'Deixar explodir', efeitoId: 'explodir_mensalao' }]
+    },
+    'panelaço': {
+        titulo: 'Panelaço', desc: 'Protestos em vários estados contra o governo.',
+        opcoes: [{ texto: 'Ignorar', efeitoId: 'ignorar_panelaco' }, { texto: 'Anunciar auxílio (R$ 15bi)', efeitoId: 'auxilio_panelaco' }]
     }
 };
 
-// Efeitos dos eventos, referenciados por ID — nunca função direta dentro de Estado.eventosAtivos.
 const EFEITOS_EVENTOS = {
     'subsidiar_petroleo': () => { Estado.orcamento -= 10; Estado.inflacao -= 0.5; },
-    'mercado_petroleo': () => { Estado.inflacao += 1.5; Estado.grupos['trabalhadores'].satisfacao -= 5; },
-    'negociar_greve': () => { Estado.orcamento -= 5; Estado.grupos['trabalhadores'].satisfacao += 15; },
-    'reprimir_greve': () => { Estado.grupos['trabalhadores'].satisfacao -= 20; Estado.grupos['industria'].satisfacao += 10; }
+    'mercado_petroleo': () => { Estado.inflacao += 1.5; Estado.estratos['trabalhadores'].satisfacao -= 5; },
+    'negociar_greve': () => { Estado.orcamento -= 5; Estado.estratos['trabalhadores'].satisfacao += 15; },
+    'reprimir_greve': () => { Estado.estratos['trabalhadores'].satisfacao -= 20; Estado.estratos['elite'].satisfacao += 10; },
+    'abafar_mensalao': () => { if(Estado.capitalPolitico >= 50) { Estado.capitalPolitico -= 50; Estado.midiaFavoravel += 10; } else { alert('Capital insuficiente!'); } },
+    'explodir_mensalao': () => { Estado.aprovacao -= 15; Estado.midiaFavoravel -= 20; },
+    'ignorar_panelaco': () => { Estado.aprovacao -= 10; },
+    'auxilio_panelaco': () => { Estado.orcamento -= 15; Estado.estratos['pobres'].satisfacao += 20; }
 };
 
 const Estado = {
     mes: 1, ano: 2026,
-    aprovacao: 55,
-    desemprego: 8.0, inflacao: 4.5, selic: 10.5,
+    aprovacao: 55, desemprego: 8.0, inflacao: 4.5, selic: 10.5,
+    
+    // Economia
     pibTotal: 11.0, pibAgro: 1.8, pibInd: 2.5, pibServ: 6.7,
-    aliquotaImposto: 15, orcamento: 0, divida: 0,
-    capitalPolitico: 100,
-
-    cpiAtiva: false,
-    turnosCpi: 0,
-
-    // Fase 3 — Defesa & Geopolítica
-    defesa: {
-        exercito: 55,
-        marinha: 50,
-        aeronautica: 52,
-        orcamentoDefesa: 9.2,   // R$ bi/mês — sincronizado com DADOS_BRASIL.orcamentoInicial.defesa em iniciarMotor
-        industriaBelica: 20     // 0-100: capacidade da indústria bélica nacional
-    },
-
-    estados: [], bancadas: [], grupos: [], diplomacia: [],
+    ofertaInsumos: 100, ofertaBensIntermediarios: 100, ofertaBensConsumo: 100,
+    
+    // Fisco
+    aliquotaImposto: 15, orcamento: 0, divida: 0, capitalPolitico: 100,
+    midiaFavoravel: 50,
+    
+    // Política
+    cpiAtiva: false, turnosCpi: 0, leisAprovadas: [],
+    
+    // Defesa
+    defesa: { exercito: 55, marinha: 50, aeronautica: 52, orcamentoDefesa: 9.2, industriaBelica: 20 },
+    
+    // Estruturas
+    estados: [], bancadas: [], estratos: {}, diplomacia: [],
     presidente: null, partido: null, eventosAtivos: [], logs: []
 };
 
 function iniciarMotor(dadosJogador) {
     Estado.presidente = dadosJogador.presidente;
     Estado.partido = dadosJogador.partido;
-    Estado.estados = JSON.parse(JSON.stringify(DADOS_BRASIL.estados));
+    
+    // Carrega estados com sub-regiões e construções
+    Estado.estados = JSON.parse(JSON.stringify(DADOS_BRASIL.estados)).map(est => ({
+        ...est,
+        subregioes: [
+            { id: `cap-${est.uf}`, nome: `Capital (${est.uf})`, construcoes: [] },
+            { id: `int-${est.uf}`, nome: `Interior (${est.uf})`, construcoes: [] }
+        ]
+    }));
+
     Estado.bancadas = JSON.parse(JSON.stringify(DADOS_BRASIL.bancadas));
     Estado.diplomacia = JSON.parse(JSON.stringify(DADOS_BRASIL.diplomacia));
-
-    // Converte grupos sociais (ARRAY em dados.js) para objeto indexado por id
-    Estado.grupos = {};
-    DADOS_BRASIL.gruposSociais.forEach(g => {
-        Estado.grupos[g.id] = {
-            ...g,
-            poderPolitico: g.peso // Começa com base no peso populacional
-        };
+    
+    // Carrega estratos sociais
+    Estado.estratos = {};
+    DADOS_BRASIL.estratos.forEach(e => {
+        Estado.estratos[e.id] = { ...e, satisfacao: 50, radicalizacao: 0 };
     });
-
-    // Sincroniza o orçamento de defesa inicial com o cenário em dados.js
-    Estado.defesa = {
-        exercito: 55,
-        marinha: 50,
-        aeronautica: 52,
-        orcamentoDefesa: DADOS_BRASIL.orcamentoInicial.defesa,
-        industriaBelica: 20
-    };
 
     Estado.logs = ["Governo iniciado. A nação aguarda as primeiras medidas."];
     return Estado;
@@ -93,30 +91,22 @@ function avancarTurno() {
     processarPolitica();
     processarDefesa();
 
-    // Recalcula aprovação geral baseada na satisfação dos grupos (ANTES dos modificadores de crise)
-    let somaAprovacao = 0; let pesoTotal = 0;
-    for (let g in Estado.grupos) {
-        somaAprovacao += (Estado.grupos[g].satisfacao * Estado.grupos[g].peso);
-        pesoTotal += Estado.grupos[g].peso;
+    // Recalcula aprovação com base nos estratos
+    let somaAprovacao = 0, pesoTotal = 0;
+    for (let id in Estado.estratos) {
+        somaAprovacao += (Estado.estratos[id].satisfacao * Estado.estratos[id].peso);
+        pesoTotal += Estado.estratos[id].peso;
     }
     Estado.aprovacao = somaAprovacao / pesoTotal;
 
-    // Sistema de CPI (Escândalo estilo Planalto)
-    // Aplicado DEPOIS do recálculo acima — na v0.3 o -2 de aprovação era sobrescrito ali e não tinha efeito real.
+    // CPI
     if (Estado.cpiAtiva) {
         Estado.turnosCpi++;
         Estado.aprovacao -= 2;
         Estado.capitalPolitico -= 5;
-        Estado.logs.unshift("A CPI continua travando o governo e queimando capital político.");
-
-        if (Estado.turnosCpi >= 4) {
-            Estado.cpiAtiva = false;
-            Estado.turnosCpi = 0;
-            Estado.logs.unshift("A CPI perdeu força e foi encerrada.");
-        }
-    } else if (Estado.aprovacao < 30 && Math.random() < 0.2) {
+        if (Estado.turnosCpi >= 4) { Estado.cpiAtiva = false; Estado.turnosCpi = 0; Estado.logs.unshift("CPI encerrada."); }
+    } else if (Estado.aprovacao < 25 && Math.random() < 0.15) {
         Estado.cpiAtiva = true;
-        Estado.turnosCpi = 0;
         Estado.logs.unshift("ESCÂNDALO: O Congresso abriu uma CPI contra o governo!");
     }
 
@@ -126,185 +116,119 @@ function avancarTurno() {
     if (Estado.capitalPolitico > 100) Estado.capitalPolitico = 100;
 
     rolarEvento();
-
     return Estado;
 }
 
 function processarEconomia() {
-    let crescimentoBase = 0.005;
-    let penalidadeSelic = Estado.selic > 12 ? 0.003 : 0;
-    let penalidadeImposto = Estado.aliquotaImposto > 20 ? 0.002 : 0;
+    // Simulação simplificada de oferta/demanda
+    let demandaInsumos = Estado.pibInd * 1.2;
+    let demandaBens = Estado.pibServ * 1.5;
+    
+    Estado.ofertaInsumos = Estado.pibAgro * 1.1;
+    Estado.ofertaBensIntermediarios = Estado.pibInd * 1.0;
+    Estado.ofertaBensConsumo = Estado.pibServ * 0.9;
 
-    Estado.pibAgro += Estado.pibAgro * (crescimentoBase + (Math.random() * 0.01));
-    Estado.pibInd += Estado.pibInd * (crescimentoBase - penalidadeSelic - penalidadeImposto + (Math.random() * 0.01));
-    Estado.pibServ += Estado.pibServ * (crescimentoBase - penalidadeSelic + (Math.random() * 0.01));
+    let pressaoInflacionaria = (demandaInsumos / Math.max(Estado.ofertaInsumos, 1)) + (demandaBens / Math.max(Estado.ofertaBensConsumo, 1));
+    Estado.inflacao += (pressaoInflacionaria - 2) * 0.1 + (Math.random() * 0.3 - 0.1);
+    
+    if (Estado.inflacao < 1.5) Estado.inflacao = 1.5;
+    if (Estado.inflacao > 20) Estado.inflacao = 20;
+
+    // PIB e Orçamento
+    let crescimentoBase = 0.005 + (Estado.pibInd * 0.001);
+    Estado.pibAgro += Estado.pibAgro * crescimentoBase;
+    Estado.pibInd += Estado.pibInd * (crescimentoBase - (Estado.selic > 12 ? 0.002 : 0));
+    Estado.pibServ += Estado.pibServ * (crescimentoBase - (Estado.selic > 12 ? 0.001 : 0));
     Estado.pibTotal = Estado.pibAgro + Estado.pibInd + Estado.pibServ;
 
-    Estado.inflacao += (Math.random() * 0.3) - 0.1;
-    if (Estado.pibTotal > 12) Estado.inflacao += 0.2;
-    if (Estado.inflacao < 1.5) Estado.inflacao = 1.5;
-
     let receita = Estado.pibTotal * (Estado.aliquotaImposto / 100);
-    let despesaBase = Estado.pibTotal * 0.12;
-    let jurosDivida = Estado.divida * (Estado.selic / 100);
-    Estado.orcamento = receita - despesaBase - jurosDivida;
+    let despesa = Estado.pibTotal * 0.12 + (Estado.divida * (Estado.selic / 100));
+    Estado.orcamento = receita - despesa;
 
     if (Estado.orcamento < 0) {
-        Estado.divida += Math.abs(Estado.orcamento); Estado.orcamento = 0;
+        Estado.divida += Math.abs(Estado.orcamento);
+        Estado.orcamento = 0;
     }
 
-    if (Estado.pibInd < 2.0) Estado.desemprego += 0.2;
-    else if (Estado.pibInd > 2.5) Estado.desemprego -= 0.1;
+    // Atualiza padrão de vida (muito simplificado)
+    for (let id in Estado.estratos) {
+        let estrato = Estado.estratos[id];
+        let rendaReal = estrato.rendaBase * (1 - Estado.inflacao / 100);
+        if (rendaReal < estrato.rendaBase * 0.8) {
+            estrato.satisfacao -= 2;
+            if (estrato.satisfacao < 20) estrato.radicalizacao += 1;
+        } else {
+            estrato.satisfacao += 1;
+            if (estrato.satisfacao > 80) estrato.radicalizacao = Math.max(0, estrato.radicalizacao - 1);
+        }
+        if (estrato.satisfacao > 100) estrato.satisfacao = 100;
+        if (estrato.satisfacao < 0) estrato.satisfacao = 0;
+    }
 }
 
 function processarPolitica() {
-    for (let id in Estado.grupos) {
-        let g = Estado.grupos[id];
-        let delta = 0;
-
-        if (id === 'industria' && Estado.aliquotaImposto > 20) delta -= 2;
-        if (id === 'trabalhadores' && Estado.desemprego > 9) delta -= 2;
-        if (id === 'renda_baixa' && Estado.orcamento < 5) delta -= 1;
-        if (id === 'servidores' && Estado.orcamento < 2) delta -= 2;
-        if (id === 'agro_pop' && Estado.selic > 12) delta -= 1;
-
-        g.satisfacao += delta;
-        if (g.satisfacao > 100) g.satisfacao = 100;
-        if (g.satisfacao < 0) g.satisfacao = 0;
-
-        g.poderPolitico = (g.peso * 0.5) + (g.satisfacao * 0.5);
-    }
-
     Estado.capitalPolitico += 5;
     if (Estado.capitalPolitico > 100) Estado.capitalPolitico = 100;
+    
+    // Mídia afeta a aprovação
+    if (Estado.midiaFavoravel > 60) Estado.aprovacao += 1;
+    else if (Estado.midiaFavoravel < 40) Estado.aprovacao -= 1;
 }
-
-// ===== FASE 3: DEFESA & GEOPOLÍTICA =====
 
 function processarDefesa() {
     let d = Estado.defesa;
-
-    // Indústria bélica: cresce com PIB industrial + orçamento de defesa, deprecia sozinha sem manutenção
-    let crescimentoIndustria = (Estado.pibInd * 0.015) + (d.orcamentoDefesa * 0.08) - 0.3;
-    d.industriaBelica += crescimentoIndustria;
+    d.industriaBelica += (Estado.pibInd * 0.01) + (d.orcamentoDefesa * 0.05) - 0.3;
     if (d.industriaBelica > 100) d.industriaBelica = 100;
     if (d.industriaBelica < 0) d.industriaBelica = 0;
 
-    // Modernização natural das Forças Armadas (lenta sem investimento ativo do jogador)
-    let fatorModernizacao = (d.industriaBelica / 100) * 0.4 + (d.orcamentoDefesa / 20) * 0.3;
+    let fator = (d.industriaBelica / 100) * 0.4 + (d.orcamentoDefesa / 20) * 0.3;
     ['exercito', 'marinha', 'aeronautica'].forEach(f => {
-        d[f] += fatorModernizacao + (Math.random() * 0.4 - 0.2);
-        if (d.orcamentoDefesa < 5) d[f] -= 0.5; // sucateamento por falta de verba
+        d[f] += fator;
+        if (d.orcamentoDefesa < 5) d[f] -= 0.5;
         if (d[f] > 100) d[f] = 100;
         if (d[f] < 0) d[f] = 0;
     });
 
-    // Diplomacia: relações oscilam naturalmente e afetam o comércio exterior (PIB de Serviços)
-    let bonusComercioTotal = 0;
     Estado.diplomacia.forEach(rel => {
         rel.relacao += (Math.random() * 1.2 - 0.6);
         if (rel.relacao > 100) rel.relacao = 100;
         if (rel.relacao < 0) rel.relacao = 0;
-        bonusComercioTotal += (rel.relacao - 50) / 50; // -1 a +1 por bloco
     });
-    Estado.pibServ += Estado.pibServ * (bonusComercioTotal * 0.0015);
 }
 
-function calcularPoderMilitar() {
-    let d = Estado.defesa;
-    return (d.exercito * 0.4) + (d.marinha * 0.3) + (d.aeronautica * 0.3);
-}
+function construirSubregiao(uf, subId, tipo) {
+    const custos = { fabrica: 15, escola: 8, hospital: 10, ferrovia: 12, base: 12 };
+    const custo = custos[tipo];
+    if (Estado.orcamento < custo) return { sucesso: false, msg: "Orçamento insuficiente." };
 
-function calcularApoioCongresso() {
-    let playerEcon = parseFloat(Estado.partido.econ);
-    let playerSoc = parseFloat(Estado.partido.soc);
-    let totalCadeiras = 0; let apoioPonderado = 0;
-
-    Estado.bancadas.forEach(b => {
-        let cadeiras = b.deputados + b.senadores;
-        let distEcon = Math.abs(playerEcon - b.eixoEcon);
-        let distSoc = Math.abs(playerSoc - b.eixoSoc);
-        let distTotal = (distEcon + distSoc) / 2;
-        let apoioBancada = b.apoioBase - (distTotal * 15 * (1 - b.pragmatism));
-        if (apoioBancada < 0) apoioBancada = 0;
-        if (apoioBancada > 100) apoioBancada = 100;
-        apoioPonderado += apoioBancada * cadeiras;
-        totalCadeiras += cadeiras;
-    });
-
-    return totalCadeiras > 0 ? apoioPonderado / totalCadeiras : 0;
-}
-
-function investirDefesa(forca) {
-    const custo = 8.0;
-    if (!Estado.defesa.hasOwnProperty(forca)) return { sucesso: false, msg: "Força armada inválida." };
-    if (Estado.orcamento < custo) return { sucesso: false, msg: "Orçamento insuficiente para investir em Defesa." };
+    let est = Estado.estados.find(e => e.uf === uf);
+    let sub = est.subregioes.find(s => s.id === subId);
+    if (!sub) return { sucesso: false, msg: "Sub-região inválida." };
 
     Estado.orcamento -= custo;
-    Estado.defesa.orcamentoDefesa += 0.5;
-    Estado.defesa[forca] += 6 + (Estado.defesa.industriaBelica / 100) * 4;
-    if (Estado.defesa[forca] > 100) Estado.defesa[forca] = 100;
+    sub.construcoes.push({ tipo, turnosRestantes: 3 });
 
-    Estado.logs.unshift(`Investimento de R$ ${custo.toFixed(1)} bi em ${NOMES_FORCA[forca]}.`);
-    return { sucesso: true, msg: `Investimento realizado! ${NOMES_FORCA[forca]} fortalecido(a).` };
+    if (tipo === 'fabrica') Estado.pibInd += 0.1;
+    if (tipo === 'escola') Estado.pibServ += 0.05;
+    if (tipo === 'hospital') Estado.estratos['pobres'].satisfacao += 5;
+    if (tipo === 'ferrovia') est.infra += 5;
+    if (tipo === 'base') Estado.defesa.exercito += 2;
+
+    Estado.logs.unshift(`Construção iniciada: ${tipo} em ${sub.nome}.`);
+    return { sucesso: true, msg: "Construção iniciada!" };
 }
 
-function ajustarDiplomacia(id, acao) {
-    let rel = Estado.diplomacia.find(d => d.id === id);
-    if (!rel) return { sucesso: false, msg: "Bloco diplomático não encontrado." };
-
-    if (acao === 'melhorar') {
-        const custoCP = 20;
-        if (Estado.capitalPolitico < custoCP) return { sucesso: false, msg: "Capital Político insuficiente para o gesto diplomático." };
-        Estado.capitalPolitico -= custoCP;
-        rel.relacao += 8 + Math.random() * 4;
-        Estado.logs.unshift(`Aproximação diplomática com ${rel.nome}.`);
-    } else if (acao === 'piorar') {
-        rel.relacao -= 10;
-        if (Estado.grupos['militares']) Estado.grupos['militares'].satisfacao += 5;
-        Estado.capitalPolitico += 5;
-        Estado.logs.unshift(`Postura mais dura adotada em relação a ${rel.nome}.`);
-    } else {
-        return { sucesso: false, msg: "Ação diplomática inválida." };
-    }
-
-    if (rel.relacao > 100) rel.relacao = 100;
-    if (rel.relacao < 0) rel.relacao = 0;
-    if (Estado.capitalPolitico > 100) Estado.capitalPolitico = 100;
-    return { sucesso: true, msg: `Relação com ${rel.nome} agora é ${rel.relacao.toFixed(0)}/100.` };
-}
-
-function acordoComercial(id) {
-    let rel = Estado.diplomacia.find(d => d.id === id);
-    if (!rel) return { sucesso: false, msg: "Bloco diplomático não encontrado." };
-    if (rel.relacao < 50) return { sucesso: false, msg: `Relação com ${rel.nome} fraca demais para um acordo comercial (mínimo 50).` };
-
-    const custoCP = 20;
-    if (Estado.capitalPolitico < custoCP) return { sucesso: false, msg: "Capital Político insuficiente para negociar o acordo." };
-
-    Estado.capitalPolitico -= custoCP;
-    Estado.orcamento += 6;
-    Estado.pibServ += Estado.pibServ * 0.01;
-    rel.relacao += 5;
-    if (rel.relacao > 100) rel.relacao = 100;
-
-    Estado.logs.unshift(`Acordo comercial fechado com ${rel.nome}. PIB de Serviços impulsionado.`);
-    return { sucesso: true, msg: `Acordo comercial com ${rel.nome} assinado!` };
-}
-
-// ===== CONGRESSO & LEIS =====
-
-function proporLei(idLei, custoCP) {
+function proporLei(idLei) {
     const leis = {
         'reforma_tributaria': { nome: 'Reforma Tributária', custo: 30, efeito: () => { Estado.aliquotaImposto = 15; Estado.pibInd += 0.2; } },
-        'reforma_trabalhista': { nome: 'Reforma Trabalhista', custo: 40, efeito: () => { Estado.grupos['trabalhadores'].satisfacao -= 15; Estado.pibInd += 0.3; } },
-        'auxilio_emergencial': { nome: 'Auxílio Emergencial', custo: 20, efeito: () => { Estado.grupos['renda_baixa'].satisfacao += 20; Estado.orcamento -= 15; } }
+        'reforma_trabalhista': { nome: 'Reforma Trabalhista', custo: 40, efeito: () => { Estado.estratos['trabalhadores'].satisfacao -= 15; Estado.pibInd += 0.3; } },
+        'auxilio_emergencial': { nome: 'Auxílio Emergencial', custo: 20, efeito: () => { Estado.estratos['pobres'].satisfacao += 20; Estado.orcamento -= 15; } }
     };
     let lei = leis[idLei];
     if (!lei) return false;
     if (Estado.capitalPolitico < lei.custo) return { sucesso: false, msg: "Capital Político insuficiente." };
 
-    let votosSim = 0; let votosNao = 0;
+    let votosSim = 0, votosNao = 0;
     let playerEcon = parseFloat(Estado.partido.econ);
     let playerSoc = parseFloat(Estado.partido.soc);
 
@@ -312,14 +236,9 @@ function proporLei(idLei, custoCP) {
         let distEcon = Math.abs(playerEcon - b.eixoEcon);
         let distSoc = Math.abs(playerSoc - b.eixoSoc);
         let distTotal = (distEcon + distSoc) / 2;
-
-        let chanceApoio = b.apoioBase + (custoCP * 2) - (distTotal * 20 * (1 - b.pragmatism));
-
-        if (Math.random() * 100 < chanceApoio) {
-            votosSim += (b.deputados + b.senadores);
-        } else {
-            votosNao += (b.deputados + b.senadores);
-        }
+        let chance = b.apoioBase - (distTotal * 20 * (1 - b.pragmatism));
+        if (Math.random() * 100 < chance) votosSim += (b.deputados + b.senadores);
+        else votosNao += (b.deputados + b.senadores);
     });
 
     if (votosSim > votosNao) {
@@ -334,48 +253,46 @@ function proporLei(idLei, custoCP) {
     }
 }
 
-function resolverCpi(custo) {
-    if (Estado.capitalPolitico < custo) return { sucesso: false, msg: "Sem capital político para abafar." };
-    Estado.capitalPolitico -= custo;
-    Estado.cpiAtiva = false;
-    Estado.turnosCpi = 0;
-    Estado.logs.unshift("O governo articulou no Congresso e encerrou a CPI.");
-    return { sucesso: true, msg: "CPI encerrada!" };
-}
-
-function alterarImposto(valor) { Estado.aliquotaImposto = parseFloat(valor); }
-function alterarSelic(valor) { Estado.selic = parseFloat(valor); }
-
-function investirEstado(uf, tipo) {
-    let custo = 5.0;
-    if (Estado.orcamento < custo) return { sucesso: false, msg: "Sem orçamento." };
-    let est = Estado.estados.find(e => e.uf === uf);
-    if (!est) return { sucesso: false, msg: "Estado não encontrado." };
+function investirDefesa(forca) {
+    const custo = 8.0;
+    if (!Estado.defesa.hasOwnProperty(forca)) return { sucesso: false, msg: "Força inválida." };
+    if (Estado.orcamento < custo) return { sucesso: false, msg: "Orçamento insuficiente." };
 
     Estado.orcamento -= custo;
-    est.infra += (tipo === 'infra' ? 5 : 2);
+    Estado.defesa.orcamentoDefesa += 0.5;
+    Estado.defesa[forca] += 6 + (Estado.defesa.industriaBelica / 100) * 4;
+    if (Estado.defesa[forca] > 100) Estado.defesa[forca] = 100;
 
-    if (tipo === 'vocacao') {
-        if (est.vocacao.includes('Agro')) Estado.pibAgro += 0.05;
-        else if (est.vocacao.includes('Ind') || est.vocacao.includes('Minera')) Estado.pibInd += 0.05;
-        else Estado.pibServ += 0.05;
-    } else {
-        Estado.pibTotal += 0.02;
+    Estado.logs.unshift(`Investimento em ${NOMES_FORCA[forca]}.`);
+    return { sucesso: true, msg: `${NOMES_FORCA[forca]} fortalecido(a).` };
+}
+
+function ajustarDiplomacia(id, acao) {
+    let rel = Estado.diplomacia.find(d => d.id === id);
+    if (!rel) return { sucesso: false, msg: "Bloco não encontrado." };
+
+    if (acao === 'melhorar') {
+        if (Estado.capitalPolitico < 20) return { sucesso: false, msg: "Capital insuficiente." };
+        Estado.capitalPolitico -= 20;
+        rel.relacao += 8 + Math.random() * 4;
+    } else if (acao === 'piorar') {
+        rel.relacao -= 10;
+        Estado.estratos['elite'].satisfacao += 5;
+        Estado.capitalPolitico += 5;
     }
-    return { sucesso: true, msg: "Investimento feito!" };
+
+    if (rel.relacao > 100) rel.relacao = 100;
+    if (rel.relacao < 0) rel.relacao = 0;
+    return { sucesso: true, msg: `Relação com ${rel.nome} agora é ${rel.relacao.toFixed(0)}/100.` };
 }
 
 function rolarEvento() {
-    if (Math.random() > 0.25) return;
+    if (Math.random() > 0.2) return;
     const ids = Object.keys(EVENTOS_DB);
-    let idEscolhido = ids[Math.floor(Math.random() * ids.length)];
-    let base = EVENTOS_DB[idEscolhido];
-
-    // Só guarda dados serializáveis — sem funções — pra não quebrar no localStorage.
+    let id = ids[Math.floor(Math.random() * ids.length)];
+    let base = EVENTOS_DB[id];
     Estado.eventosAtivos.push({
-        id: idEscolhido,
-        titulo: base.titulo,
-        desc: base.desc,
+        id, titulo: base.titulo, desc: base.desc,
         opcoes: base.opcoes.map(op => ({ texto: op.texto, efeitoId: op.efeitoId }))
     });
 }
