@@ -1,5 +1,5 @@
 /**
- * SOBERANIA 2026 - MOTOR DO JOGO (v1.0 - Simulação Profunda)
+ * SOBERANIA 2026 - MOTOR DO JOGO (v2.0 - O Cérebro)
  */
 
 const NOMES_FORCA = { exercito: 'Exército', marinha: 'Marinha', aeronautica: 'Aeronáutica' };
@@ -38,13 +38,13 @@ const Estado = {
     mes: 1, ano: 2026,
     aprovacao: 55, desemprego: 8.0, inflacao: 4.5, selic: 10.5,
     
-    // Economia
-    pibTotal: 11.0, pibAgro: 1.8, pibInd: 2.5, pibServ: 6.7,
-    ofertaInsumos: 100, ofertaBensIntermediarios: 100, ofertaBensConsumo: 100,
+    // Cadeia Produtiva
+    pibAgro: 1.8, pibIndBase: 1.0, pibIndTransf: 1.5, pibServ: 6.7,
+    pibTotal: 11.0, 
+    demandaInsumos: 0, demandaBens: 0, precoInsumos: 100, precoBens: 100,
     
     // Fisco
-    aliquotaImposto: 15, orcamento: 0, divida: 0, capitalPolitico: 100,
-    midiaFavoravel: 50,
+    aliquotaImposto: 15, orcamento: 0, divida: 0, capitalPolitico: 100, midiaFavoravel: 50,
     
     // Política
     cpiAtiva: false, turnosCpi: 0, leisAprovadas: [],
@@ -61,19 +61,17 @@ function iniciarMotor(dadosJogador) {
     Estado.presidente = dadosJogador.presidente;
     Estado.partido = dadosJogador.partido;
     
-    // Carrega estados com sub-regiões e construções
     Estado.estados = JSON.parse(JSON.stringify(DADOS_BRASIL.estados)).map(est => ({
         ...est,
         subregioes: [
-            { id: `cap-${est.uf}`, nome: `Capital (${est.uf})`, construcoes: [] },
-            { id: `int-${est.uf}`, nome: `Interior (${est.uf})`, construcoes: [] }
+            { id: `cap-${est.uf}`, nome: `Capital`, construcoes: [] },
+            { id: `int-${est.uf}`, nome: `Interior`, construcoes: [] }
         ]
     }));
 
     Estado.bancadas = JSON.parse(JSON.stringify(DADOS_BRASIL.bancadas));
     Estado.diplomacia = JSON.parse(JSON.stringify(DADOS_BRASIL.diplomacia));
     
-    // Carrega estratos sociais
     Estado.estratos = {};
     DADOS_BRASIL.estratos.forEach(e => {
         Estado.estratos[e.id] = { ...e, satisfacao: 50, radicalizacao: 0 };
@@ -120,26 +118,31 @@ function avancarTurno() {
 }
 
 function processarEconomia() {
-    // Simulação simplificada de oferta/demanda
-    let demandaInsumos = Estado.pibInd * 1.2;
-    let demandaBens = Estado.pibServ * 1.5;
+    // Cadeia Produtiva (Simplificada)
+    Estado.demandaInsumos = Estado.pibIndBase * 1.2;
+    Estado.demandaBens = Estado.pibServ * 0.8;
     
-    Estado.ofertaInsumos = Estado.pibAgro * 1.1;
-    Estado.ofertaBensIntermediarios = Estado.pibInd * 1.0;
-    Estado.ofertaBensConsumo = Estado.pibServ * 0.9;
+    let ofertaInsumos = Estado.pibAgro * 1.1;
+    let ofertaBens = Estado.pibIndTransf * 1.0;
 
-    let pressaoInflacionaria = (demandaInsumos / Math.max(Estado.ofertaInsumos, 1)) + (demandaBens / Math.max(Estado.ofertaBensConsumo, 1));
+    // Preços reagem à oferta e demanda (Lei de Say)
+    Estado.precoInsumos = 100 * (Estado.demandaInsumos / Math.max(ofertaInsumos, 0.1));
+    Estado.precoBens = 100 * (Estado.demandaBens / Math.max(ofertaBens, 0.1));
+
+    let pressaoInflacionaria = (Estado.precoInsumos / 100) + (Estado.precoBens / 100);
     Estado.inflacao += (pressaoInflacionaria - 2) * 0.1 + (Math.random() * 0.3 - 0.1);
     
     if (Estado.inflacao < 1.5) Estado.inflacao = 1.5;
     if (Estado.inflacao > 20) Estado.inflacao = 20;
 
     // PIB e Orçamento
-    let crescimentoBase = 0.005 + (Estado.pibInd * 0.001);
-    Estado.pibAgro += Estado.pibAgro * crescimentoBase;
-    Estado.pibInd += Estado.pibInd * (crescimentoBase - (Estado.selic > 12 ? 0.002 : 0));
+    let crescimentoBase = 0.005 + (Estado.pibIndTransf * 0.001);
+    Estado.pibAgro += Estado.pibAgro * (crescimentoBase + 0.002);
+    Estado.pibIndBase += Estado.pibIndBase * (crescimentoBase - (Estado.selic > 12 ? 0.002 : 0));
+    Estado.pibIndTransf += Estado.pibIndTransf * (crescimentoBase - (Estado.selic > 12 ? 0.002 : 0));
     Estado.pibServ += Estado.pibServ * (crescimentoBase - (Estado.selic > 12 ? 0.001 : 0));
-    Estado.pibTotal = Estado.pibAgro + Estado.pibInd + Estado.pibServ;
+    
+    Estado.pibTotal = Estado.pibAgro + Estado.pibIndBase + Estado.pibIndTransf + Estado.pibServ;
 
     let receita = Estado.pibTotal * (Estado.aliquotaImposto / 100);
     let despesa = Estado.pibTotal * 0.12 + (Estado.divida * (Estado.selic / 100));
@@ -150,7 +153,7 @@ function processarEconomia() {
         Estado.orcamento = 0;
     }
 
-    // Atualiza padrão de vida (muito simplificado)
+    // Padrão de vida
     for (let id in Estado.estratos) {
         let estrato = Estado.estratos[id];
         let rendaReal = estrato.rendaBase * (1 - Estado.inflacao / 100);
@@ -170,14 +173,13 @@ function processarPolitica() {
     Estado.capitalPolitico += 5;
     if (Estado.capitalPolitico > 100) Estado.capitalPolitico = 100;
     
-    // Mídia afeta a aprovação
     if (Estado.midiaFavoravel > 60) Estado.aprovacao += 1;
     else if (Estado.midiaFavoravel < 40) Estado.aprovacao -= 1;
 }
 
 function processarDefesa() {
     let d = Estado.defesa;
-    d.industriaBelica += (Estado.pibInd * 0.01) + (d.orcamentoDefesa * 0.05) - 0.3;
+    d.industriaBelica += (Estado.pibIndBase * 0.01) + (d.orcamentoDefesa * 0.05) - 0.3;
     if (d.industriaBelica > 100) d.industriaBelica = 100;
     if (d.industriaBelica < 0) d.industriaBelica = 0;
 
@@ -208,20 +210,20 @@ function construirSubregiao(uf, subId, tipo) {
     Estado.orcamento -= custo;
     sub.construcoes.push({ tipo, turnosRestantes: 3 });
 
-    if (tipo === 'fabrica') Estado.pibInd += 0.1;
+    if (tipo === 'fabrica') Estado.pibIndBase += 0.1;
     if (tipo === 'escola') Estado.pibServ += 0.05;
     if (tipo === 'hospital') Estado.estratos['pobres'].satisfacao += 5;
     if (tipo === 'ferrovia') est.infra += 5;
     if (tipo === 'base') Estado.defesa.exercito += 2;
 
-    Estado.logs.unshift(`Construção iniciada: ${tipo} em ${sub.nome}.`);
+    Estado.logs.unshift(`Construção iniciada: ${tipo} em ${sub.nome} (${uf}).`);
     return { sucesso: true, msg: "Construção iniciada!" };
 }
 
 function proporLei(idLei) {
     const leis = {
-        'reforma_tributaria': { nome: 'Reforma Tributária', custo: 30, efeito: () => { Estado.aliquotaImposto = 15; Estado.pibInd += 0.2; } },
-        'reforma_trabalhista': { nome: 'Reforma Trabalhista', custo: 40, efeito: () => { Estado.estratos['trabalhadores'].satisfacao -= 15; Estado.pibInd += 0.3; } },
+        'reforma_tributaria': { nome: 'Reforma Tributária', custo: 30, efeito: () => { Estado.aliquotaImposto = 15; Estado.pibIndTransf += 0.2; } },
+        'reforma_trabalhista': { nome: 'Reforma Trabalhista', custo: 40, efeito: () => { Estado.estratos['trabalhadores'].satisfacao -= 15; Estado.pibIndTransf += 0.3; } },
         'auxilio_emergencial': { nome: 'Auxílio Emergencial', custo: 20, efeito: () => { Estado.estratos['pobres'].satisfacao += 20; Estado.orcamento -= 15; } }
     };
     let lei = leis[idLei];
