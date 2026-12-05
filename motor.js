@@ -1,5 +1,5 @@
 // =====================================================================
-// SOBERANIA 2026 - MOTOR DO JOGO (v3.0 - O Cérebro da Simulação)
+// SOBERANIA 2026 - MOTOR DO JOGO (v4.0 - PARTE 1)
 // =====================================================================
 
 const Estado = {
@@ -8,26 +8,29 @@ const Estado = {
     inflacao: 0, desemprego: 0, selic: 0,
     aprovacao: 50, capitalPolitico: 100,
     
-    // Pesquisa
+    // Pesquisa e Focos
     pontosPesquisa: 0,
     pesquisaAtual: null,
     tecnologiasDesbloqueadas: [],
-
-    // Focos
     focoAtual: null,
     turnosFocoRestantes: 0,
     focosConcluidos: [],
+    
+    // Leis Ativas (IDs)
+    leisAtivas: [],
 
     // Dados do Jogador
     presidente: null, partido: null,
-    estados: [], populacao: {}, congresso: {}, diplomacia: [], logs: [], eventosAtivos: []
+    
+    // Estruturas Clonadas do Dados.js
+    estados: [], populacao: {}, congresso: [], paises: [], logs: [], eventosAtivos: []
 };
 
 function iniciarMotor(dadosJogador) {
     Estado.presidente = dadosJogador.presidente;
     Estado.partido = dadosJogador.partido;
     
-    // Carrega os dados base
+    // 1. Carrega Macroeconomia
     Estado.tesouro = DADOS_BRASIL.economiaInicial.tesouroNacional;
     Estado.divida = DADOS_BRASIL.economiaInicial.dividaPublica;
     Estado.pib = DADOS_BRASIL.economiaInicial.pib;
@@ -35,22 +38,21 @@ function iniciarMotor(dadosJogador) {
     Estado.desemprego = DADOS_BRASIL.economiaInicial.desemprego;
     Estado.selic = DADOS_BRASIL.economiaInicial.selic;
     
-    // Clona os estados
+    // 2. Clona Estados e Províncias
     Estado.estados = JSON.parse(JSON.stringify(DADOS_BRASIL.estados));
     
-    // Clona a população (Estratos Sociais)
+    // 3. Clona População (Estratos Sociais)
     Estado.populacao = {};
     DADOS_BRASIL.populacao.forEach(pop => {
-        Estado.populacao[pop.id] = { ...pop, forcaPolitica: pop.popNacional * (pop.renda / 10000) };
+        // Cria uma cópia com nível de satisfação inicial
+        Estado.populacao[pop.id] = { ...pop, satisfacao: 50 };
     });
 
-    // Clona o congresso
+    // 4. Clona Congresso e Diplomacia
     Estado.congresso = JSON.parse(JSON.stringify(DADOS_BRASIL.congresso));
-    
-    // Clona a diplomacia
-    Estado.diplomacia = JSON.parse(JSON.stringify(DADOS_BRASIL.paises));
+    Estado.paises = JSON.parse(JSON.stringify(DADOS_BRASIL.paises));
 
-    Estado.logs = ["Governo empossado. A nação aguarda as primeiras diretrizes."];
+    Estado.logs = ["Governo empossado. O Brasil aguarda suas diretrizes."];
     return Estado;
 }
 
@@ -58,13 +60,13 @@ function avancarTurno() {
     Estado.mes++;
     if (Estado.mes > 12) { Estado.mes = 1; Estado.ano++; }
 
+    processarEconomia();
     processarPesquisa();
     processarFocos();
-    processarEconomia();
     processarSociedade();
     processarPolitica();
 
-    // Sistema de Eventos / Crises (Planalto)
+    // Eventos Aleatórios (Planalto)
     if (Math.random() < 0.15) {
         dispararEventoAleatorio();
     }
@@ -72,82 +74,52 @@ function avancarTurno() {
     return Estado;
 }
 
-// ===== 1. PESQUISA (HoI4) =====
-function processarPesquisa() {
-    // Gera pontos baseados no PIB e na infraestrutura
-    let pontosGerados = (Estado.pib * 0.001) + (Estado.estados.reduce((acc, e) => acc + e.infraestrutura, 0) * 0.01);
-    Estado.pontosPesquisa += pontosGerados;
-
-    if (Estado.pesquisaAtual) {
-        let tech = DADOS_BRASIL.tecnologias.find(t => t.id === Estado.pesquisaAtual);
-        if (Estado.pontosPesquisa >= tech.custo) {
-            Estado.pontosPesquisa -= tech.custo;
-            Estado.tecnologiasDesbloqueadas.push(tech.id);
-            Estado.pesquisaAtual = null;
-            Estado.logs.unshift(`TECNOLOGIA CONCLUÍDA: ${tech.nome}!`);
-            // Aplicar efeitos da tech na economia/sociedade seria feito aqui ou na função de cálculo
-        }
-    }
-}
-
-// ===== 2. FOCOS NACIONAIS (HoI4) =====
-function processarFocos() {
-    if (Estado.focoAtual) {
-        Estado.turnosFocoRestantes--;
-        if (Estado.turnosFocoRestantes <= 0) {
-            let foco = DADOS_BRASIL.focosNacionais.find(f => f.id === Estado.focoAtual);
-            Estado.focosConcluidos.push(foco.id);
-            Estado.focoAtual = null;
-            Estado.logs.unshift(`FOCO CONCLUÍDO: ${foco.nome}. O Brasil mudou!`);
-            aplicarEfeitoFoco(foco.efeito);
-        }
-    }
-}
-
-function aplicarEfeitoFoco(efeito) {
-    if (efeito.bonusPIBIndustrial) Estado.pib += Estado.pib * efeito.bonusPIBIndustrial;
-    if (efeito.satisfacaoPobres) Estado.populacao['pobres'].satisfacao += efeito.satisfacaoPobres;
-    if (efeito.satisfacaoElite) Estado.populacao['elite'].satisfacao += efeito.satisfacaoElite;
-    if (efeito.poderMilitar) Estado.defesa = Estado.defesa || { exercito: 50 }; // Fallback
-}
-
-// ===== 3. ECONOMIA (Vic3 / AoH3) =====
+// ===== 1. ECONOMIA =====
 function processarEconomia() {
-    // Cálculo bruto de produção baseada nos estados
     let producaoTotal = 0;
+    
+    // Soma a produção de todas as províncias (População + Infraestrutura + Slots construídos)
     Estado.estados.forEach(est => {
-        // Cada estado gera PIB baseado na sua infra e população
-        let eficiencia = est.infraestrutura / 100;
-        producaoTotal += (est.pop * eficiencia * 10);
+        est.provincias.forEach(prov => {
+            // Produção base: (População * 50) * (Infraestrutura / 50)
+            let eficiencia = prov.infra / 50;
+            let producaoProv = (prov.pop * 50) * eficiencia;
+            
+            // Modificadores de Tecnologia (exemplo básico)
+            if (Estado.tecnologiasDesbloqueadas.includes("tech_automacao")) producaoProv *= 1.15;
+            if (Estado.tecnologiasDesbloqueadas.includes("tech_ia")) producaoProv *= 1.25;
+            
+            producaoTotal += producaoProv;
+        });
     });
-    
-    Estado.pib = (producaoTotal + 5000); // PIB Base + Produção
-    let pibAnterior = Estado.pib;
-    
-    // Modificadores de Tecnologia
-    let modAgro = Estado.tecnologiasDesbloqueadas.includes('agricultura_intensiva') ? 1.2 : 1.0;
-    let modInd = Estado.tecnologiasDesbloqueadas.includes('aco_bessemer') ? 1.25 : 1.0;
 
-    // Arrecadação e Gastos
-    let arrecadacao = (Estado.pib * 0.25); // Impostos
+    // O PIB cresce ou diminui com base na produção
+    let pibAnterior = Estado.pib;
+    Estado.pib = (producaoTotal + 4000); // +4000 é o setor de serviços base (burocracia/governo)
+    let crescimento = (Estado.pib - pibAnterior) / pibAnterior;
+
+    // Arrecadação (25% do PIB) e Gastos (20% do PIB + Juros da Dívida)
+    let arrecadacao = Estado.pib * 0.25;
     let gastos = (Estado.pib * 0.20) + (Estado.divida * (Estado.selic / 100));
     
+    // Leis que afetam gastos
+    if (Estado.leisAtivas.includes("lei_teto_gastos")) gastos *= 0.9;
+
     Estado.tesouro += (arrecadacao - gastos);
     
+    // Se o tesouro ficar negativo, aumenta a dívida e a inflação
     if (Estado.tesouro < 0) {
         Estado.divida += Math.abs(Estado.tesouro);
         Estado.tesouro = 0;
-        Estado.inflacao += 1.5; // Emitir dinheiro gera inflação
-        Estado.logs.unshift("ALERTA: Tesouro no vermelho! O governo emitiu moeda e a inflação subiu.");
+        Estado.inflacao += 1.0;
+        Estado.logs.unshift("ALERTA: Tesouro no vermelho. O governo emitiu títulos e a inflação subiu.");
     }
 
-    // Inflação e Desemprego Dinâmicos
-    let crescimentoPib = (Estado.pib - pibAnterior) / pibAnterior;
-    if (crescimentoPib > 0.03) Estado.inflacao += 0.5; // Economia superaquecida
-    
+    // Dinâmica de Inflação e Desemprego
+    if (crescimento > 0.02) Estado.inflacao += 0.5; // Economia aquecida
     if (Estado.selic > 12) {
-        Estado.desemprego += 0.5; // Juros altos travam a economia
-        Estado.inflacao -= 0.8;
+        Estado.desemprego += 0.4;
+        Estado.inflacao -= 0.6;
     } else if (Estado.selic < 8) {
         Estado.desemprego -= 0.2;
         Estado.inflacao += 0.8;
@@ -157,45 +129,82 @@ function processarEconomia() {
     if (Estado.desemprego < 2) Estado.desemprego = 2;
 }
 
+// ===== 2. PESQUISA (HoI4) =====
+function processarPesquisa() {
+    let pontosGerados = (Estado.pib * 0.001) + (Estado.populacao['classe_media'].popNacional * 0.1);
+    Estado.pontosPesquisa += pontosGerados;
+
+    if (Estado.pesquisaAtual) {
+        let tech = DADOS_BRASIL.tecnologias.find(t => t.id === Estado.pesquisaAtual);
+        if (Estado.pontosPesquisa >= tech.custo) {
+            Estado.pontosPesquisa -= tech.custo;
+            Estado.tecnologiasDesbloqueadas.push(tech.id);
+            Estado.pesquisaAtual = null;
+            Estado.logs.unshift(`TECNOLOGIA: ${tech.nome} concluída!`);
+        }
+    }
+}
+
+// ===== 3. FOCOS NACIONAIS (HoI4) =====
+function processarFocos() {
+    if (Estado.focoAtual) {
+        Estado.turnosFocoRestantes--;
+        if (Estado.turnosFocoRestantes <= 0) {
+            let foco = DADOS_BRASIL.focosNacionais.find(f => f.id === Estado.focoAtual);
+            Estado.focosConcluidos.push(foco.id);
+            Estado.focoAtual = null;
+            Estado.logs.unshift(`FOCO CONCLUÍDO: ${foco.nome}!`);
+            // Efeitos do foco são aplicados diretamente
+            if (foco.efeito.satisfacao) {
+                for(let classe in foco.efeito.satisfacao) {
+                    if(Estado.populacao[classe]) Estado.populacao[classe].satisfacao += foco.efeito.satisfacao[classe];
+                }
+            }
+        }
+    }
+}
+
 // ===== 4. SOCIEDADE E POPULAÇÃO (Vic3) =====
 function processarSociedade() {
-    let aprovaçãoSoma = 0;
+    let aprovacaoSoma = 0;
     let pesoTotal = 0;
 
     for (let id in Estado.populacao) {
         let grupo = Estado.populacao[id];
         
-        // A satisfação cai se a inflação estiver alta (poder de compra)
-        let perdaPoderCompra = Estado.inflacao * 1.5;
-        // A satisfação cai se o desemprego estiver alto (exceto elite)
-        let medoDesemprego = (id !== 'elite') ? Estado.desemprego * 1.2 : 0;
+        // Efeitos da economia na satisfação
+        let impactoInflacao = Estado.inflacao * 1.2;
+        let impactoDesemprego = (id !== 'burguesia' && id !== 'militares') ? Estado.desemprego * 1.5 : 0;
         
-        let deltaSatisfacao = 1 - (perdaPoderCompra / 10) - (medoDesemprego / 10);
-        
-        // Se o governo é de esquerda, trabalhadores ficam mais felizes, elite fica puta.
-        let ideologiaGoverno = parseInt(Estado.partido.econ); // -2 (Esq) a 2 (Dir)
-        if (id === 'trabalhadores' || id === 'pobres') deltaSatisfacao -= (ideologiaGoverno * 0.2);
-        if (id === 'elite') deltaSatisfacao += (ideologiaGoverno * 0.2);
+        // Leis impactam a satisfação
+        let impactoLeis = 0;
+        if (Estado.leisAtivas.includes("lei_trabalhista") && id === 'operarios') impactoLeis -= 10;
+        if (Estado.leisAtivas.includes("lei_cotas") && id === 'informais') impactoLeis += 10;
 
-        grupo.satisfacao += deltaSatisfacao;
+        // Atualiza satisfação (o centro é 50, então puxa pra baixo se a economia tá ruim)
+        let delta = 1 - (impactoInflacao / 10) - (impactoDesemprego / 10) + (impactoLeis / 10);
+        
+        grupo.satisfacao += delta;
         if (grupo.satisfacao > 100) grupo.satisfacao = 100;
         if (grupo.satisfacao < 0) grupo.satisfacao = 0;
 
-        aprovaçãoSoma += grupo.satisfacao * grupo.popNacional;
+        aprovacaoSoma += grupo.satisfacao * grupo.popNacional;
         pesoTotal += grupo.popNacional;
     }
 
-    Estado.aprovacao = aprovaçãoSoma / pesoTotal;
+    Estado.aprovacao = aprovacaoSoma / pesoTotal;
 }
 
 // ===== 5. POLÍTICA E CONGRESSO (Planalto) =====
 function processarPolitica() {
-    Estado.capitalPolitico += 5; // Ganha capital político todo mês
+    // Ganha Capital Político passivamente (pode ser modificado por focos no futuro)
+    Estado.capitalPolitico += 5; 
     if (Estado.capitalPolitico > 100) Estado.capitalPolitico = 100;
     
-    // Se a aprovação for muito baixa, a chance de impeachment/CPI aumenta
+    // Risco de CPI se a aprovação despencar
     if (Estado.aprovacao < 30 && Math.random() < 0.1) {
-        Estado.logs.unshift("CRISE POLÍTICA: A oposição está articulando um pedido de impeachment!");
+        Estado.logs.unshift("CRISE: A oposição está protocolando um pedido de CPI no Congresso!");
+        // Aqui no futuro a gente implementa o sistema de CPI de verdade
     }
 }
 
@@ -204,8 +213,9 @@ function processarPolitica() {
 function iniciarFoco(focoId) {
     if (Estado.focoAtual) return { sucesso: false, msg: "Já existe um foco em andamento." };
     let foco = DADOS_BRASIL.focosNacionais.find(f => f.id === focoId);
-    if (Estado.pontosPesquisa < foco.custo) return { sucesso: false, msg: "Requisitos não atendidos." }; // Usando pontos de pesquisa como custo provisório
+    if (Estado.pontosPesquisa < foco.custo) return { sucesso: false, msg: "Pontos insuficientes." };
     
+    Estado.pontosPesquisa -= foco.custo;
     Estado.focoAtual = focoId;
     Estado.turnosFocoRestantes = foco.tempo;
     return { sucesso: true, msg: `Foco iniciado: ${foco.nome}` };
@@ -217,23 +227,25 @@ function iniciarPesquisa(techId) {
     return { sucesso: true, msg: "Pesquisa iniciada." };
 }
 
-function construir(uf, tipo) {
-    let est = Estado.estados.find(e => e.uf === uf);
-    if (!est) return { sucesso: false, msg: "Estado não encontrado." };
-    
-    let custo = 50; // Custo base
+function construirProvincia(idProvincia, tipo) {
+    // Encontra a província no array de estados
+    let est = Estado.estados.find(e => e.provincias.some(p => p.id === idProvincia));
+    if (!est) return { sucesso: false, msg: "Província não encontrada." };
+    let prov = est.provincias.find(p => p.id === idProvincia);
+
+    let custo = tipo === 'militar' ? 80 : 50;
     if (Estado.tesouro < custo) return { sucesso: false, msg: "Tesouro insuficiente." };
     
-    if (tipo === 'civil' && est.slotsCivis > 0) {
-        est.slotsCivis--;
+    if (tipo === 'civil' && prov.slotsCivis > 0) {
+        prov.slotsCivis--;
+        prov.infra += 5;
         Estado.tesouro -= custo;
-        est.infraestrutura += 5;
-        Estado.logs.unshift(`Fábrica Civil construída em ${est.nome}.`);
-    } else if (tipo === 'militar' && est.slotsMilitares > 0) {
-        est.slotsMilitares--;
+        Estado.logs.unshift(`Fábrica Civil construída em ${prov.nome} (${est.uf}).`);
+    } else if (tipo === 'militar' && prov.slotsMilit > 0) {
+        prov.slotsMilit--;
         Estado.tesouro -= custo;
-        // Aumentaria o poder militar aqui
-        Estado.logs.unshift(`Fábrica Militar construída em ${est.nome}.`);
+        // Futuro: Aumentar poder militar da região
+        Estado.logs.unshift(`Fábrica Militar construída em ${prov.nome} (${est.uf}).`);
     } else {
         return { sucesso: false, msg: "Sem slots disponíveis." };
     }
@@ -248,8 +260,130 @@ function carregarJogo() {
     return false;
 }
 
-// Placeholder de eventos
 function dispararEventoAleatorio() {
-    // Aqui entrariam os eventos do Planalto (Mensalão, Panelaço)
-    // Ex: Estado.eventosAtivos.push({ ... })
+    let ev = DADOS_BRASIL.eventos[Math.floor(Math.random() * DADOS_BRASIL.eventos.length)];
+    Estado.eventosAtivos.push(ev);
+} // =====================================================================
+// SOBERANIA 2026 - MOTOR DO JOGO (v4.0 - PARTE 2)
+// Política, Diplomacia, Leis e Eventos
+// =====================================================================
+
+// ===== 6. CONGRESSO E LEIS (Vic3 + Planalto) =====
+function proporLei(idLei) {
+    let lei = DADOS_BRASIL.leis.find(l => l.id === idLei);
+    if (!lei) return { sucesso: false, msg: "Lei não encontrada." };
+    
+    if (Estado.leisAtivas.includes(idLei)) return { sucesso: false, msg: "Essa lei já está ativa." };
+    if (Estado.capitalPolitico < 30) return { sucesso: false, msg: "Capital Político insuficiente (Mínimo: 30)." };
+
+    // Simula os votos baseados nas bancadas do Congresso
+    let votosSim = 0;
+    let votosNao = 0;
+    let playerEcon = parseFloat(Estado.partido.econ);
+    let playerSoc = parseFloat(Estado.partido.soc);
+
+    Estado.congresso.bancadas.forEach(b => {
+        let cadeiras = b.deputados + b.senadores;
+        
+        // Distância ideológica
+        let distEcon = Math.abs(playerEcon - b.ideologiaEcon);
+        let distSoc = Math.abs(playerSoc - b.ideologiaSoc);
+        
+        // Bancadas pragmáticas (Centrão) ligam menos pra ideologia e mais pro Capital Político
+        let chanceApoio = 50 - (distEcon * 10 * (1 - b.pragmatismo)) - (distSoc * 10 * (1 - b.pragmatismo));
+        
+        // O Capital Político compra o Centrão
+        chanceApoio += (Estado.capitalPolitico * 0.2 * b.pragmatismo);
+
+        if (Math.random() * 100 < chanceApoio) votosSim += cadeiras;
+        else votosNao += cadeiras;
+    });
+
+    if (votosSim > votosNao) {
+        Estado.capitalPolitico -= 30; // Custo de aprovar
+        Estado.leisAtivas.push(idLei);
+        Estado.logs.unshift(`LEI APROVADA: ${lei.nome} (${votosSim} a favor, ${votosNao} contra).`);
+        return { sucesso: true, msg: `Aprovada! ${votosSim} votos a favor.` };
+    } else {
+        Estado.capitalPolitico -= 15; // Custo de tentar e falhar
+        Estado.logs.unshift(`LEI REJEITADA: ${lei.nome} (${votosSim} a favor, ${votosNao} contra).`);
+        return { sucesso: false, msg: `Rejeitada! ${votosNao} votos contra.` };
+    }
+}
+
+function calcularApoioCongresso() {
+    let playerEcon = parseFloat(Estado.partido.econ);
+    let playerSoc = parseFloat(Estado.partido.soc);
+    let totalCadeiras = 0;
+    let apoioPonderado = 0;
+
+    Estado.congresso.bancadas.forEach(b => {
+        let cadeiras = b.deputados + b.senadores;
+        let distEcon = Math.abs(playerEcon - b.ideologiaEcon);
+        let distSoc = Math.abs(playerSoc - b.ideologiaSoc);
+        
+        let chanceApoio = 50 - (distEcon * 10 * (1 - b.pragmatismo)) - (distSoc * 10 * (1 - b.pragmatismo));
+        chanceApoio = Math.max(0, Math.min(100, chanceApoio)); // Limita entre 0 e 100
+        
+        apoioPonderado += chanceApoio * cadeiras;
+        totalCadeiras += cadeiras;
+    });
+
+    return totalCadeiras > 0 ? (apoioPonderado / totalCadeiras) : 0;
+}
+
+// ===== 7. DIPLOMACIA E COMÉRCIO (AoH3 / HoI4) =====
+function melhorarRelacao(paisId) {
+    let pais = Estado.paises.find(p => p.id === paisId);
+    if (!pais) return { sucesso: false, msg: "País não encontrado." };
+    if (Estado.capitalPolitico < 20) return { sucesso: false, msg: "Capital Político insuficiente." };
+
+    Estado.capitalPolitico -= 20;
+    pais.relacao += 10;
+    if (pais.relacao > 100) pais.relacao = 100;
+    
+    Estado.logs.unshift(`Diplomacia: Relação com ${pais.nome} melhorou para ${pais.relacao}/100.`);
+    return { sucesso: true, msg: `Relação com ${pais.nome} melhorada.` };
+}
+
+function fazerAcordoComercial(paisId) {
+    let pais = Estado.paises.find(p => p.id === paisId);
+    if (!pais) return { sucesso: false, msg: "País não encontrado." };
+    if (pais.relacao < 60) return { sucesso: false, msg: "Relação muito baixa para um acordo (Mínimo: 60)." };
+
+    // Efeito do acordo: Dinheiro imediato + Bônus de PIB
+    let valorAcordo = 50.0 + (pais.forcaEconomica * 0.5); 
+    Estado.tesouro += valorAcordo;
+    Estado.pib *= 1.02; // Aumenta o PIB em 2%
+    
+    pais.relacao -= 10; // O acordo consome um pouco da boa vontade
+    Estado.logs.unshift(`ACORDO COMERCIAL: Fechado com ${pais.nome}. Tesouro +R$ ${valorAcordo.toFixed(1)} bi.`);
+    return { sucesso: true, msg: `Acordo com ${pais.nome} assinado!` };
+}
+
+// ===== 8. RESOLUÇÃO DE EVENTOS (Planalto) =====
+function resolverEvento(indexOpcao) {
+    if (!Estado.eventosAtivos || Estado.eventosAtivos.length === 0) return;
+    
+    let ev = Estado.eventosAtivos.shift(); // Pega o primeiro evento da fila
+    let opcao = ev.opcoes[indexOpcao];
+    
+    if (opcao.efeito) {
+        // Aplica os efeitos da escolha do jogador
+        if (opcao.efeito.tesouro) Estado.tesouro += opcao.efeito.tesouro;
+        if (opcao.efeito.aprovacao) Estado.aprovacao += opcao.efeito.aprovacao;
+        if (opcao.efeito.capitalPolitico) Estado.capitalPolitico += opcao.efeito.capitalPolitico;
+        if (opcao.efeito.inflacao) Estado.inflacao += opcao.efeito.inflacao;
+        
+        // Afeta classes sociais específicas
+        if (opcao.efeito.satisfacao) {
+            for (let classe in opcao.efeito.satisfacao) {
+                if (Estado.populacao[classe]) {
+                    Estado.populacao[classe].satisfacao += opcao.efeito.satisfacao[classe];
+                }
+            }
+        }
+        
+        Estado.logs.unshift(`EVENTO: ${ev.titulo} - Escolha: ${opcao.texto}`);
+    }
 }
