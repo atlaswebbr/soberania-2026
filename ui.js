@@ -1,10 +1,25 @@
 /**
- * SOBERANIA 2026 - INTERFACE (v0.4 - Defesa & Geopolítica)
+ * SOBERANIA 2026 - INTERFACE E RENDERIZAÇÃO (v0.5 - Premium Sync)
+ * Adaptado para o novo index.html e style.css (Mapa SVG e Cards Premium)
  */
 
 document.addEventListener("DOMContentLoaded", () => {
     configurarSetup();
     configurarAbas();
+    
+    // Sliders da tela de setup (atualizar texto ao arrastar)
+    const sliderEcon = document.getElementById('ideology-econ');
+    const sliderSoc = document.getElementById('ideology-soc');
+    if (sliderEcon && sliderSoc) {
+        sliderEcon.addEventListener('input', (e) => {
+            const v = parseInt(e.target.value);
+            document.getElementById('lbl-econ').textContent = v < 0 ? "Estatista" : (v > 0 ? "Liberal" : "Desenvolvimentismo Misto");
+        });
+        sliderSoc.addEventListener('input', (e) => {
+            const v = parseInt(e.target.value);
+            document.getElementById('lbl-soc').textContent = v < 0 ? "Progressista" : (v > 0 ? "Conservador" : "Pragmático");
+        });
+    }
 
     document.getElementById('btn-next-turn').addEventListener('click', () => {
         avancarTurno();
@@ -55,28 +70,30 @@ function configurarSetup() {
 function iniciarTelaJogo() {
     document.getElementById('screen-setup').classList.remove('active');
     document.getElementById('screen-game').classList.add('active');
-
+    
     document.getElementById('hud-pres-name').textContent = Estado.presidente.nome;
     document.getElementById('hud-party-badge').textContent = Estado.partido.sigla;
     document.getElementById('hud-party-badge').style.backgroundColor = Estado.partido.cor;
-
-    renderizarMapa();
+    
     atualizarTUDO();
     salvarJogo();
 }
 
 function atualizarTUDO() {
-    document.getElementById('hud-date').textContent = `Mês ${Estado.mes} / ${Estado.ano}`;
+    document.getElementById('hud-date').textContent = `Mês ${Estado.mes} de ${Estado.ano}`;
     document.getElementById('kpi-approval').textContent = `${Estado.aprovacao.toFixed(1)}%`;
+    document.getElementById('kpi-approval').style.color = Estado.aprovacao < 30 ? 'var(--danger)' : (Estado.aprovacao > 60 ? 'var(--br-green)' : 'var(--warning)');
+    
     document.getElementById('kpi-gdp').textContent = `R$ ${Estado.pibTotal.toFixed(1)} tri`;
     document.getElementById('kpi-inflation').textContent = `${Estado.inflacao.toFixed(1)}%`;
     document.getElementById('kpi-selic').textContent = `${Estado.selic.toFixed(1)}%`;
     document.getElementById('kpi-budget').textContent = `R$ ${Estado.orcamento.toFixed(1)} bi`;
-    document.getElementById('kpi-congress').textContent = `${calcularApoioCongresso().toFixed(0)}%`;
+    
+    if (typeof calcularApoioCongresso === 'function') {
+        document.getElementById('kpi-congress').textContent = `${calcularApoioCongresso().toFixed(0)}%`;
+    }
 
-    const elAprov = document.getElementById('kpi-approval');
-    elAprov.style.color = Estado.aprovacao < 30 ? "red" : (Estado.aprovacao > 60 ? "green" : "white");
-
+    renderizarMapa();
     renderizarEconomia();
     renderizarCongresso();
     renderizarDefesa();
@@ -95,81 +112,123 @@ function configurarAbas() {
     });
 }
 
+// ===== MAPA SVG =====
 function renderizarMapa(filtro) {
     filtro = filtro || (document.getElementById('map-filter') ? document.getElementById('map-filter').value : 'approval');
-    const container = document.getElementById('brazil-map-container');
-    container.innerHTML = '';
-    container.style.position = 'relative';
+    
+    // Pega todos os paths do mapa
+    const ufsPaths = document.querySelectorAll('.uf-path');
+    if (ufsPaths.length === 0) return;
 
+    // Descobre min e max para normalizar as cores
     let valores = Estado.estados.map(e => filtro === 'gdp' ? e.pib : (filtro === 'infra' ? e.infra : e.aprovacao));
     let min = Math.min(...valores);
     let max = Math.max(...valores);
 
     Estado.estados.forEach(est => {
-        const div = document.createElement('div');
-        div.style.position = 'absolute';
-        div.style.left = `${est.x * 8}%`;
-        div.style.top = `${est.y * 8}%`;
-        div.style.width = '25px';
-        div.style.height = '25px';
+        let path = document.getElementById(`BR-${est.uf}`);
+        if (!path) return;
+
+        // Remove classes antigas de cor
+        path.classList.remove('nivel-critico', 'nivel-baixo', 'nivel-medio', 'nivel-bom', 'nivel-otimo');
 
         let valor = filtro === 'gdp' ? est.pib : (filtro === 'infra' ? est.infra : est.aprovacao);
         let pct = max === min ? 0.5 : (valor - min) / (max - min);
 
-        div.style.backgroundColor = pct < 0.33 ? '#e05252' : (pct > 0.66 ? '#009c3b' : '#4d6bfe');
-        div.style.borderRadius = '50%';
-        div.style.cursor = 'pointer';
-        div.style.transform = 'translate(-50%, -50%)';
-        div.style.border = '2px solid #fff';
+        // Aplica nova classe baseada na porcentagem
+        if (pct < 0.2) path.classList.add('nivel-critico');
+        else if (pct < 0.4) path.classList.add('nivel-baixo');
+        else if (pct < 0.6) path.classList.add('nivel-medio');
+        else if (pct < 0.8) path.classList.add('nivel-bom');
+        else path.classList.add('nivel-otimo');
 
-        let legenda = filtro === 'gdp' ? `PIB R$ ${est.pib.toFixed(1)} bi`
-            : filtro === 'infra' ? `Infra ${est.infra}/100`
-            : `Aprovação ${est.aprovacao.toFixed(0)}%`;
-        div.title = `${est.nome} — ${legenda}`;
-
-        div.addEventListener('click', () => selecionarEstado(est.uf));
-        container.appendChild(div);
+        // Adiciona evento de clique apenas uma vez
+        if (!path.hasAttribute('data-bound')) {
+            path.setAttribute('data-bound', 'true');
+            path.addEventListener('click', () => selecionarEstado(est.uf, path));
+        }
     });
+
+    // Se tinha um estado selecionado, re-aplica a classe visual
+    if (window.ufSelecionada) {
+        let selPath = document.getElementById(`BR-${window.ufSelecionada}`);
+        if (selPath) selPath.classList.add('is-selected');
+    }
 }
 
-function selecionarEstado(uf) {
+function selecionarEstado(uf, pathElement) {
+    window.ufSelecionada = uf;
+    
+    // Remove is-selected de todos
+    document.querySelectorAll('.uf-path').forEach(p => p.classList.remove('is-selected'));
+    // Adiciona no clicado
+    if (pathElement) pathElement.classList.add('is-selected');
+
     const est = Estado.estados.find(e => e.uf === uf);
     document.getElementById('state-details').innerHTML = `
-        <h3>${est.nome} (${est.uf})</h3>
-        <p>PIB: R$ ${est.pib.toFixed(1)} bi | Infra: ${est.infra}/100</p>
-        <p>Vocação: ${est.vocacao}</p>
-        <div style="display:flex; gap:10px; margin-top:10px;">
-            <button class="btn-primary" style="padding:0.5rem; font-size:0.8rem;" onclick="window.acaoInvestir('${uf}', 'infra')">Infra (R$ 5bi)</button>
-            <button class="btn-primary" style="padding:0.5rem; font-size:0.8rem;" onclick="window.acaoInvestir('${uf}', 'vocacao')">Vocação (R$ 5bi)</button>
+        <div class="state-inspector">
+            <h3>${est.nome} <span class="uf-chip">${est.uf}</span></h3>
+            <p><strong>Região:</strong> ${est.regiao}</p>
+            <p><strong>PIB Local:</strong> R$ ${est.pib.toFixed(1)} bi</p>
+            <p><strong>Aprovação:</strong> ${est.aprovacao.toFixed(0)}%</p>
+            <p><strong>Vocação:</strong> ${est.vocacao}</p>
+            
+            <div class="stat-row" style="margin-top: 15px;">
+                <span class="label">Infraestrutura</span>
+                <span class="value">${est.infra}/100</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill ${est.infra < 40 ? 'is-danger' : (est.infra > 70 ? '' : 'is-warning')}" style="width: ${est.infra}%"></div>
+            </div>
+
+            <div class="invest-actions">
+                <button class="btn-primary" onclick="window.acaoInvestir('${uf}', 'infra')">Infra (R$ 5 bi)</button>
+                <button class="btn-primary alt" onclick="window.acaoInvestir('${uf}', 'vocacao')">Vocação (R$ 5 bi)</button>
+            </div>
         </div>
     `;
 }
 
 window.acaoInvestir = function(uf, tipo) {
     const res = investirEstado(uf, tipo);
-    alert(res.msg);
     if (res.sucesso) {
-        renderizarMapa(); atualizarTUDO(); salvarJogo();
+        atualizarTUDO();
+        salvarJogo();
+    } else {
+        alert(res.msg);
     }
 };
 
+// ===== ECONOMIA =====
 function renderizarEconomia() {
     document.getElementById('economy-controls').innerHTML = `
-        <div class="card" style="margin-bottom: 15px;">
-            <h3>Setores do PIB</h3>
-            <p>🌱 Agro: R$ ${Estado.pibAgro.toFixed(1)} tri</p>
-            <p>🏭 Indústria: R$ ${Estado.pibInd.toFixed(1)} tri</p>
-            <p>🏢 Serviços: R$ ${Estado.pibServ.toFixed(1)} tri</p>
-            <p><strong>Desemprego:</strong> ${Estado.desemprego.toFixed(1)}%</p>
-        </div>
         <div class="card">
-            <div style="margin-bottom: 15px;">
-                <label>Taxa Selic (${Estado.selic}%)</label>
-                <input type="range" min="2" max="20" step="0.5" value="${Estado.selic}" onchange="window.mudarSelic(this.value)">
+            <h3>Setores Econômicos</h3>
+            <div class="econ-sector-row"><span><span class="ico">🌱</span> Agropecuária</span> <span class="val">R$ ${Estado.pibAgro.toFixed(1)} tri</span></div>
+            <div class="econ-sector-row"><span><span class="ico">🏭</span> Indústria</span> <span class="val">R$ ${Estado.pibInd.toFixed(1)} tri</span></div>
+            <div class="econ-sector-row"><span><span class="ico">🏢</span> Serviços</span> <span class="val">R$ ${Estado.pibServ.toFixed(1)} tri</span></div>
+            
+            <div class="stat-row" style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
+                <span class="label">Taxa de Desemprego</span>
+                <span class="value">${Estado.desemprego.toFixed(1)}%</span>
             </div>
-            <div>
-                <label>Imposto (${Estado.aliquotaImposto}%)</label>
+            <div class="stat-row">
+                <span class="label">Dívida Pública</span>
+                <span class="value">R$ ${Estado.divida.toFixed(1)} tri</span>
+            </div>
+        </div>
+
+        <div class="card slider-card">
+            <h3>Política Monetária & Fiscal</h3>
+            <div class="form-group">
+                <label>Taxa Selic <span class="val">${Estado.selic.toFixed(2)}%</span></label>
+                <input type="range" min="2" max="20" step="0.25" value="${Estado.selic}" onchange="window.mudarSelic(this.value)">
+                <div class="range-labels"><span>2%</span><span>20%</span></div>
+            </div>
+            <div class="form-group" style="margin-top: 25px;">
+                <label>Alíquota de Impostos <span class="val">${Estado.aliquotaImposto.toFixed(0)}%</span></label>
                 <input type="range" min="5" max="40" step="1" value="${Estado.aliquotaImposto}" onchange="window.mudarImposto(this.value)">
+                <div class="range-labels"><span>5%</span><span>40%</span></div>
             </div>
         </div>
     `;
@@ -178,45 +237,61 @@ function renderizarEconomia() {
 window.mudarSelic = function(v) { alterarSelic(v); atualizarTUDO(); salvarJogo(); };
 window.mudarImposto = function(v) { alterarImposto(v); atualizarTUDO(); salvarJogo(); };
 
+// ===== CONGRESSO =====
 function renderizarCongresso() {
     let container = document.getElementById('congress-benches');
     if (!container) return;
+    
+    let html = `
+        <div class="capital-politico-box">
+            <span>Capital Político Disponível:</span>
+            <strong>${Estado.capitalPolitico.toFixed(0)} / 100</strong>
+        </div>
+        
+        <div class="grid-3" style="margin-top: 15px;">
+    `;
 
-    let html = `<h3>Capital Político: ${Estado.capitalPolitico.toFixed(0)} / 100</h3>
-                <p class="muted">Apoio estimado no Congresso: ${calcularApoioCongresso().toFixed(0)}%</p>`;
-
-    html += `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">`;
+    // Grupos Sociais
     for (let id in Estado.grupos) {
         let g = Estado.grupos[id];
-        let corSatisfacao = g.satisfacao > 60 ? 'var(--br-green)' : (g.satisfacao < 40 ? 'var(--danger)' : 'var(--warning)');
+        let cor = g.satisfacao > 60 ? 'var(--br-green)' : (g.satisfacao < 40 ? 'var(--danger)' : 'var(--warning)');
+        let fillClass = g.satisfacao > 60 ? '' : (g.satisfacao < 40 ? 'is-danger' : 'is-warning');
+        
         html += `
-            <div style="background: var(--bg-dark); padding:10px; border-radius:8px; border-left: 4px solid ${corSatisfacao};">
-                <strong>${g.nome}</strong><br>
-                <small>Satisfação: ${g.satisfacao.toFixed(0)}% | Poder: ${g.poderPolitico.toFixed(1)}</small>
-                <div style="width:100%; background:#333; height:6px; margin-top:5px; border-radius:3px;">
-                    <div style="width:${g.satisfacao}%; background:${corSatisfacao}; height:6px; border-radius:3px;"></div>
+            <div class="ig-card" style="border-left-color: ${cor};">
+                <strong>${g.nome}</strong>
+                <small>Poder: ${g.poderPolitico.toFixed(1)}</small>
+                <div class="stat-row" style="padding: 5px 0; border: none;">
+                    <span class="value" style="color: ${cor}">${g.satisfacao.toFixed(0)}%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill ${fillClass}" style="width: ${g.satisfacao}%"></div>
                 </div>
             </div>
         `;
     }
     html += `</div>`;
 
-    html += `<div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn-primary" onclick="window.votarLei('reforma_tributaria', 0)">Reforma Tributária (Custo: 30 CP)</button>
-        <button class="btn-primary" onclick="window.votarLei('auxilio_emergencial', 0)">Auxílio Emergencial (Custo: 20 CP)</button>
-        <button class="btn-primary" style="background:var(--danger);" onclick="window.votarLei('reforma_trabalhista', 0)">Reforma Trabalhista (Custo: 40 CP)</button>
-    </div>`;
+    // Leis
+    html += `
+        <div class="leis-actions">
+            <button class="btn-primary" onclick="window.votarLei('reforma_tributaria')">Reforma Tributária <span class="cost-badge">30 CP</span></button>
+            <button class="btn-primary" onclick="window.votarLei('auxilio_emergencial')">Auxílio Emergencial <span class="cost-badge">20 CP</span></button>
+            <button class="btn-danger" onclick="window.votarLei('reforma_trabalhista')">Reforma Trabalhista <span class="cost-badge">40 CP</span></button>
+        </div>
+    `;
 
+    // CPI
     if (Estado.cpiAtiva) {
         html += `
-            <div style="margin-top:20px; padding:15px; background:rgba(224,82,82,0.2); border:1px solid var(--danger); border-radius:8px;">
-                <h4 style="color:var(--danger); margin-bottom:5px;">⚠️ CPI em Andamento (Turno ${Estado.turnosCpi}/4)</h4>
-                <p style="font-size:0.9rem; margin-bottom:10px;">O governo está sendo investigado. Aprovação e Capital Político estão caindo.</p>
-                <button class="btn-secondary" onclick="window.abafarCpi()">Abafar CPI (Custa 50 CP)</button>
+            <div class="cpi-alert">
+                <h4>⚠️ CPI em Andamento (Turno ${Estado.turnosCpi}/4)</h4>
+                <p>O governo está sendo investigado. Aprovação e Capital Político estão caindo.</p>
+                <button class="btn-secondary" onclick="window.abafarCpi()">Abafar CPI <span class="cost-badge">50 CP</span></button>
             </div>
         `;
     }
-
+    
     container.innerHTML = html;
 }
 
@@ -234,56 +309,50 @@ window.abafarCpi = function() {
     salvarJogo();
 };
 
-// ===== FASE 3: DEFESA & GEOPOLÍTICA =====
-
+// ===== DEFESA =====
 function renderizarDefesa() {
     const container = document.getElementById('defense-overview');
     if (!container) return;
 
     const d = Estado.defesa;
-    const poderTotal = calcularPoderMilitar();
-    const corPoder = poderTotal > 65 ? 'var(--br-green)' : (poderTotal < 40 ? 'var(--danger)' : 'var(--warning)');
-
+    let forcasHtml = '';
     const forcas = [
         { id: 'exercito', nome: 'Exército', icone: '🪖' },
         { id: 'marinha', nome: 'Marinha', icone: '⚓' },
         { id: 'aeronautica', nome: 'Aeronáutica', icone: '✈️' }
     ];
 
-    let htmlForcas = '';
     forcas.forEach(f => {
         let poder = d[f.id];
-        let cor = poder > 65 ? 'var(--br-green)' : (poder < 40 ? 'var(--danger)' : 'var(--warning)');
-        htmlForcas += `
-            <div style="margin-bottom:12px;">
-                <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
-                    <span>${f.icone} ${f.nome}</span>
-                    <strong>${poder.toFixed(0)}/100</strong>
+        let fillClass = poder < 40 ? 'is-danger' : (poder > 70 ? '' : 'is-warning');
+        forcasHtml += `
+            <div class="defense-stat">
+                <span>${f.icone} ${f.nome}</span>
+                <strong>${poder.toFixed(0)}/100</strong>
+                <div class="progress-track" style="margin-bottom: 10px;">
+                    <div class="progress-fill ${fillClass}" style="width: ${poder}%"></div>
                 </div>
-                <div style="width:100%; background:#333; height:6px; border-radius:3px; margin:4px 0 8px;">
-                    <div style="width:${poder}%; background:${cor}; height:6px; border-radius:3px;"></div>
-                </div>
-                <button class="btn-primary" style="padding:0.4rem 0.8rem; font-size:0.8rem;" onclick="window.acaoInvestirDefesa('${f.id}')">Investir em ${f.nome} (R$ 8 bi)</button>
+                <button class="btn-secondary" style="padding: 0.4rem; font-size: 0.75rem; width: 100%;" onclick="window.acaoInvestirDefesa('${f.id}')">Investir <span class="cost-badge">R$ 8 bi</span></button>
             </div>
         `;
     });
 
-    let htmlDiplomacia = '';
+    let diploHtml = '';
     Estado.diplomacia.forEach(rel => {
-        let cor = rel.relacao > 65 ? 'var(--br-green)' : (rel.relacao < 40 ? 'var(--danger)' : 'var(--warning)');
-        htmlDiplomacia += `
-            <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
-                <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
-                    <span><strong>${rel.nome}</strong> <small class="muted">(Comércio: ${rel.comercio})</small></span>
-                    <strong>${rel.relacao.toFixed(0)}/100</strong>
+        let cor = rel.relacao > 60 ? 'var(--br-green)' : (rel.relacao < 40 ? 'var(--danger)' : 'var(--warning)');
+        diploHtml += `
+            <div class="diplo-row" style="flex-direction: column; align-items: flex-start; gap: 5px;">
+                <div style="display: flex; justify-content: space-between; width: 100%;">
+                    <strong>${rel.nome}</strong>
+                    <span style="color: ${cor}; font-weight: bold;">${rel.relacao.toFixed(0)}/100</span>
                 </div>
-                <div style="width:100%; background:#333; height:6px; border-radius:3px; margin:4px 0 8px;">
-                    <div style="width:${rel.relacao}%; background:${cor}; height:6px; border-radius:3px;"></div>
+                <div class="progress-track" style="width: 100%; margin-bottom: 5px;">
+                    <div class="progress-fill" style="width: ${rel.relacao}%; background: ${cor};"></div>
                 </div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button class="btn-secondary" style="padding:0.4rem 0.7rem; font-size:0.75rem;" onclick="window.acaoDiplomacia('${rel.id}', 'melhorar')">Aproximação (20 CP)</button>
-                    <button class="btn-secondary" style="padding:0.4rem 0.7rem; font-size:0.75rem;" onclick="window.acaoDiplomacia('${rel.id}', 'piorar')">Postura Dura</button>
-                    <button class="btn-primary" style="padding:0.4rem 0.7rem; font-size:0.75rem;" onclick="window.acaoAcordo('${rel.id}')">Acordo Comercial (20 CP)</button>
+                <div style="display: flex; gap: 5px; width: 100%;">
+                    <button class="btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.7rem; flex: 1;" onclick="window.acaoDiplomacia('${rel.id}', 'melhorar')">Aproximar <span class="cost-badge">20 CP</span></button>
+                    <button class="btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.7rem; flex: 1;" onclick="window.acaoDiplomacia('${rel.id}', 'piorar')">Afastar</button>
+                    <button class="btn-primary" style="padding: 0.2rem 0.5rem; font-size: 0.7rem; flex: 1;" onclick="window.acaoAcordo('${rel.id}')">Acordo</button>
                 </div>
             </div>
         `;
@@ -291,16 +360,20 @@ function renderizarDefesa() {
 
     container.innerHTML = `
         <div class="grid-2">
-            <div class="card" style="margin-bottom:0;">
-                <h3>⚔️ Forças Armadas</h3>
-                <p style="margin-bottom:10px;">Poder Militar Total: <strong style="color:${corPoder};">${poderTotal.toFixed(1)} / 100</strong></p>
-                <p class="muted" style="margin-bottom:15px;">Orçamento de Defesa: R$ ${d.orcamentoDefesa.toFixed(1)} bi/mês | Indústria Bélica: ${d.industriaBelica.toFixed(0)}/100</p>
-                ${htmlForcas}
+            <div class="card" style="background: transparent; box-shadow: none; border: none; padding: 0;">
+                <div class="stat-row">
+                    <span class="label">Poder Militar Total</span>
+                    <span class="value">${calcularPoderMilitar().toFixed(1)}/100</span>
+                </div>
+                <div class="stat-row">
+                    <span class="label">Indústria Bélica</span>
+                    <span class="value">${d.industriaBelica.toFixed(0)}/100</span>
+                </div>
+                <div class="defense-grid">${forcasHtml}</div>
             </div>
-            <div class="card" style="margin-bottom:0;">
-                <h3>🌎 Diplomacia & Comércio Exterior</h3>
-                <p class="muted" style="margin-bottom:15px;">Relações internacionais afetam o comércio exterior e o PIB de Serviços.</p>
-                ${htmlDiplomacia}
+            <div class="card" style="background: transparent; box-shadow: none; border: none; padding: 0;">
+                <h3>Diplomacia</h3>
+                ${diploHtml}
             </div>
         </div>
     `;
@@ -324,27 +397,31 @@ window.acaoAcordo = function(id) {
     if (res.sucesso) { atualizarTUDO(); salvarJogo(); }
 };
 
+// ===== DIÁRIO E EVENTOS =====
 function renderizarDiario() {
     const log = document.getElementById('gov-log');
-    if (log) log.innerHTML = Estado.logs.slice(0, 15).map(l => `<li>${l}</li>`).join('');
+    if (log) log.innerHTML = Estado.logs.slice(0, 20).map(l => `<li>${l}</li>`).join('');
 }
 
 function abrirModalEvento(ev) {
-    let botoesHtml = ev.opcoes.map((op, index) =>
-        `<button class="btn-primary" onclick="window.resolverEvento(${index})" style="margin-top:10px; display:block; width:100%;">${op.texto}</button>`
+    let botoesHtml = ev.opcoes.map((op, index) => 
+        `<button class="btn-primary" onclick="window.resolverEvento(${index})">${op.texto}</button>`
     ).join('');
 
     let modal = document.getElementById('modal-evento');
     if (!modal) {
-        modal = document.createElement('div'); modal.id = 'modal-evento';
-        modal.style = "position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); display:flex; align-items:center; justify-content:center; z-index:999;";
+        modal = document.createElement('div'); 
+        modal.id = 'modal-evento';
         document.body.appendChild(modal);
     }
+    
     modal.innerHTML = `
-        <div style="background:var(--bg-card); padding:30px; border-radius:12px; border:2px solid var(--warning); max-width:400px; text-align:center;">
-            <h2 style="color: var(--warning); margin-bottom:10px;">${ev.titulo}</h2>
-            <p style="margin-bottom:20px;">${ev.desc}</p>
-            ${botoesHtml}
+        <div class="evento-card">
+            <h2>${ev.titulo}</h2>
+            <p>${ev.desc}</p>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                ${botoesHtml}
+            </div>
         </div>
     `;
     modal.style.display = 'flex';
@@ -357,4 +434,4 @@ window.resolverEvento = function(indexOpcao) {
     document.getElementById('modal-evento').style.display = 'none';
     atualizarTUDO();
     salvarJogo();
-};
+}
