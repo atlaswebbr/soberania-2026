@@ -1,5 +1,5 @@
 /**
- * SOBERANIA 2026 - INTERFACE E RENDERIZAÇÃO (v1.0 - Simulação Profunda)
+ * SOBERANIA 2026 - INTERFACE E RENDERIZAÇÃO (v2.0)
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -141,7 +141,7 @@ function selecionarEstado(uf, pathElement) {
     const est = Estado.estados.find(e => e.uf === uf);
     let subsHtml = est.subregioes.map(sub => `
         <div style="margin-top:10px; padding:10px; border:1px solid var(--border-soft); border-radius:8px;">
-            <strong>${sub.nome}</strong>
+            <strong>${sub.nome} (${uf})</strong>
             <div style="display:flex; gap:5px; margin-top:5px; flex-wrap:wrap;">
                 <button class="btn-secondary" style="padding:0.2rem 0.5rem; font-size:0.7rem;" onclick="window.construir('${uf}', '${sub.id}', 'fabrica')">Fábrica (15bi)</button>
                 <button class="btn-secondary" style="padding:0.2rem 0.5rem; font-size:0.7rem;" onclick="window.construir('${uf}', '${sub.id}', 'escola')">Escola (8bi)</button>
@@ -158,7 +158,6 @@ function selecionarEstado(uf, pathElement) {
             <p><strong>PIB:</strong> R$ ${est.pib.toFixed(1)} bi</p>
             <p><strong>Aprovação:</strong> ${est.aprovacao.toFixed(0)}%</p>
             <p><strong>Infraestrutura:</strong> ${est.infra}/100</p>
-            <div class="stat-row" style="margin-top: 15px;"><span class="label">Investir em Infra (R$ 5 bi)</span><button class="btn-primary" style="padding:0.4rem;" onclick="window.acaoInvestir('${uf}')">Investir</button></div>
             <h4 style="margin-top:20px; color:var(--br-yellow);">Construções:</h4>
             ${subsHtml}
         </div>
@@ -171,19 +170,18 @@ window.construir = function(uf, subId, tipo) {
     if (res.sucesso) { atualizarTUDO(); salvarJogo(); }
 };
 
-window.acaoInvestir = function(uf) {
-    const res = investirEstado(uf, 'infra');
-    if (res.sucesso) { atualizarTUDO(); salvarJogo(); } else alert(res.msg);
-};
-
 function renderizarEconomia() {
     document.getElementById('economy-controls').innerHTML = `
         <div class="card">
-            <h3>Setores Econômicos</h3>
-            <div class="econ-sector-row"><span>🌱 Agropecuária</span><span class="val">R$ ${Estado.pibAgro.toFixed(1)} tri</span></div>
-            <div class="econ-sector-row"><span>🏭 Indústria</span><span class="val">R$ ${Estado.pibInd.toFixed(1)} tri</span></div>
+            <h3>Cadeia Produtiva</h3>
+            <div class="econ-sector-row"><span>🌱 Agro (Insumos)</span><span class="val">R$ ${Estado.pibAgro.toFixed(1)} tri</span></div>
+            <div class="econ-sector-row"><span>🏭 Ind. Base (Bens Interm.)</span><span class="val">R$ ${Estado.pibIndBase.toFixed(1)} tri</span></div>
+            <div class="econ-sector-row"><span>🏭 Ind. Transf. (Consumo)</span><span class="val">R$ ${Estado.pibIndTransf.toFixed(1)} tri</span></div>
             <div class="econ-sector-row"><span>🏢 Serviços</span><span class="val">R$ ${Estado.pibServ.toFixed(1)} tri</span></div>
-            <div class="stat-row" style="margin-top:20px;"><span class="label">Desemprego</span><span class="value">${Estado.desemprego.toFixed(1)}%</span></div>
+            
+            <div class="stat-row" style="margin-top:20px;"><span class="label">Preço Insumos</span><span class="value">${Estado.precoInsumos.toFixed(0)}</span></div>
+            <div class="stat-row"><span class="label">Preço Bens Consumo</span><span class="value">${Estado.precoBens.toFixed(0)}</span></div>
+            <div class="stat-row"><span class="label">Desemprego</span><span class="value">${Estado.desemprego.toFixed(1)}%</span></div>
             <div class="stat-row"><span class="label">Dívida Pública</span><span class="value">R$ ${Estado.divida.toFixed(1)} tri</span></div>
         </div>
         <div class="card slider-card">
