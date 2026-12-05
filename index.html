@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOBERANIA 2026 — Simulador de Governo do Brasil</title>
+  <title>SOBERANIA 2026 — Simulador Estratégico do Brasil</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -14,23 +14,14 @@
   <section id="screen-setup" class="screen active">
     <div class="setup-container">
       <header class="setup-header">
-        <div class="badge-br">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#fff" stroke-width="2"/><path d="M4 12h16M12 4v16" stroke="#fff" stroke-width="1.4" opacity="0.6"/></svg>
-          REPÚBLICA FEDERATIVA DO BRASIL • CENÁRIO 2026
-        </div>
+        <div class="badge-br">REPÚBLICA FEDERATIVA DO BRASIL • CENÁRIO 2026</div>
         <h1>SOBERANIA <span>2026</span></h1>
-        <p>Configure seu perfil presidencial, defina sua doutrina política e assuma o comando de Brasília.</p>
+        <p>Configure seu perfil presidencial, defina sua doutrina e assuma a sala de situação em Brasília.</p>
       </header>
 
       <form id="setup-form" class="setup-grid">
-
-        <!-- COLUNA ESQUERDA: PERFIL DO PRESIDENTE -->
         <div class="card">
-          <h2>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 6.8L21 10l-5.5 4.3L17 21l-5-3.6L7 21l1.5-6.7L3 10l6.6-1.2L12 2z" fill="#ffdf00"/></svg>
-            Perfil do Presidente
-          </h2>
-
+          <h2>1. Perfil do Presidente</h2>
           <div class="avatar-wrap">
             <div class="avatar-ring">
               <div>
@@ -38,8 +29,8 @@
               </div>
             </div>
             <div class="avatar-meta">
-              <strong>Silhueta Presidencial</strong>
-              <small>Retrato oficial gerado após a posse</small>
+              <strong>Chefe de Estado e de Governo</strong>
+              <small>Sua formação altera bônus iniciais e confiança institucional</small>
             </div>
           </div>
 
@@ -64,7 +55,7 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="pres-state">Estado de Origem</label>
+              <label for="pres-state">Estado de Origem (+12% Lealdade Local)</label>
               <select id="pres-state">
                 <option value="BA" selected>Bahia (BA)</option>
                 <option value="SP">São Paulo (SP)</option>
@@ -82,22 +73,18 @@
             <div class="form-group">
               <label for="pres-bg">Formação / Origem</label>
               <select id="pres-bg">
-                <option value="economista">Economista (+Eficiência Fiscal)</option>
-                <option value="militar">Militar (+Coesão das Forças Armadas)</option>
-                <option value="jurista">Jurista (+Estabilidade Institucional)</option>
-                <option value="empresario">Empresário (+Confiança do Mercado)</option>
-                <option value="sindicalista">Líder Popular (+Aprovação Base Social)</option>
+                <option value="economista">Economista (-15% Juros Dívida, +Eficiência Fiscal)</option>
+                <option value="militar">Militar (+20 Prontidão Bélica, +Coesão Forças)</option>
+                <option value="jurista">Jurista (+25 Capital Político Inicial, -Risco CPI)</option>
+                <option value="empresario">Empresário (+10% Eficiência Industrial, +Mercado)</option>
+                <option value="sindicalista">Líder Popular (+12% Base Social, -Radicalização)</option>
               </select>
             </div>
           </div>
         </div>
 
-        <!-- COLUNA DIREITA: PARTIDO & DOUTRINA -->
         <div class="card">
-          <h2>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="4" y="10" width="16" height="10" rx="1.5" stroke="#ffdf00" stroke-width="1.6"/><path d="M4 10l8-6 8 6" stroke="#ffdf00" stroke-width="1.6"/></svg>
-            Partido & Doutrina
-          </h2>
+          <h2>2. Partido & Doutrina</h2>
           <div class="form-row">
             <div class="form-group">
               <label for="party-sigla">Sigla do Partido</label>
@@ -134,7 +121,7 @@
   </section>
 
   <!-- =========================================================
-       TELA 2 — PAINEL DE GOVERNO
+       TELA 2 — SALA DE SITUAÇÃO
        ========================================================= -->
   <section id="screen-game" class="screen">
 
@@ -143,76 +130,85 @@
         <span id="hud-party-badge" class="party-tag">PNB</span>
         <div>
           <strong id="hud-pres-name">Presidente</strong>
-          <small>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="#7c8da8" stroke-width="1.6"/><path d="M3 9h18M8 2v4M16 2v4" stroke="#7c8da8" stroke-width="1.6"/></svg>
-            <span id="hud-date">Janeiro de 2026 • Turno 1</span>
-          </small>
+          <small id="hud-date">Janeiro de 2026 • Turno 1</small>
         </div>
       </div>
 
+      <!-- INDICADORES COM TELEMETRIA CAUSAL CLICÁVEL -->
       <div class="kpi-strip">
-        <div class="kpi" title="Aprovação Popular">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 17l5-5 4 4 8-9" stroke="#4ee88a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="kpi kpi-inspect" data-metric="aprovacao" title="Clique para decomposição causal">
           <div><span>Aprovação</span><strong id="kpi-approval">52%</strong></div>
         </div>
-        <div class="kpi" title="Crescimento Anualizado do PIB">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 20V10M10 20V4M16 20v-8M22 20V8" stroke="#ffdf00" stroke-width="2" stroke-linecap="round"/></svg>
-          <div><span>PIB (a.a.)</span><strong id="kpi-gdp">+2,1%</strong></div>
+        <div class="kpi kpi-inspect" data-metric="pib" title="Clique para decomposição causal">
+          <div><span>PIB Anual</span><strong id="kpi-gdp">R$ 7.600 bi</strong></div>
         </div>
-        <div class="kpi" title="Inflação Acumulada (IPCA)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 2c3 4-2 5-2 9a4 4 0 008 0c0-2-1-3-2-4 1 3-1 4-2 2-1-2 0-4-2-7z" fill="#dc6a2e"/></svg>
+        <div class="kpi kpi-inspect" data-metric="inflacao" title="Clique para decomposição causal">
           <div><span>Inflação</span><strong id="kpi-inflation">4,5%</strong></div>
         </div>
-        <div class="kpi" title="Taxa Básica de Juros">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#2e9bf0" stroke-width="1.8"/><path d="M8 15l8-8M9 9h.01M15 15h.01" stroke="#2e9bf0" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <div class="kpi kpi-inspect" data-metric="selic" title="Clique para decomposição causal">
           <div><span>Selic</span><strong id="kpi-selic">11,25%</strong></div>
         </div>
-        <div class="kpi" title="Saldo Fiscal Mensal (R$ Bilhões)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="2" y="7" width="20" height="12" rx="2" stroke="#4ee88a" stroke-width="1.8"/><circle cx="12" cy="13" r="2.4" stroke="#4ee88a" stroke-width="1.6"/></svg>
-          <div><span>Caixa / Mês</span><strong id="kpi-budget">+R$ 4,2 bi</strong></div>
+        <div class="kpi kpi-inspect" data-metric="tesouro" title="Clique para decomposição causal">
+          <div><span>Caixa</span><strong id="kpi-budget">R$ 150 bi</strong></div>
         </div>
-        <div class="kpi" title="Apoio no Congresso Nacional">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 10l8-6 8 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18" stroke="#2e5cf0" stroke-width="1.6"/></svg>
+        <div class="kpi kpi-inspect" data-metric="divida" title="Clique para decomposição causal">
+          <div><span>Dívida/PIB</span><strong id="kpi-debt">76,3%</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="cambio" title="Clique para decomposição causal">
+          <div><span>Câmbio / Risco</span><strong id="kpi-fx">R$ 5,50</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="congresso" title="Clique para decomposição causal">
           <div><span>Congresso</span><strong id="kpi-congress">48%</strong></div>
+        </div>
+        <div class="kpi kpi-inspect" data-metric="cp" title="Clique para decomposição causal">
+          <div><span>Cap. Político</span><strong id="kpi-cp">100</strong></div>
         </div>
       </div>
 
-      <button id="btn-next-turn" class="btn-turn">AVANÇAR MÊS ⏭</button>
+      <div class="hud-controls">
+        <button id="btn-audio-toggle" class="btn-icon" title="Trilha Adaptativa & Efeitos">🔊 Som</button>
+        <button id="btn-reset-save" class="btn-icon" title="Reiniciar Campanha">↺</button>
+        <button id="btn-next-turn" class="btn-turn">AVANÇAR MÊS ⏭</button>
+      </div>
     </header>
 
+    <!-- TELEMETRIA PREDITIVA (ALERTAS ANTECIPADOS) -->
+    <div id="telemetry-alerts" class="telemetry-bar"></div>
+
+    <!-- POPOVER DE RASTREAMENTO CAUSAL ANINHADO -->
+    <div id="telemetry-popover" class="telemetry-popover" style="display:none;"></div>
+
+    <!-- NAVEGAÇÃO PRINCIPAL (8 ABAS) -->
     <nav class="tabs">
-      <button class="tab-btn active" data-tab="tab-mapa">🗺️ Território (27 UFs)</button>
-      <button class="tab-btn" data-tab="tab-economia">📊 Economia & Orçamento</button>
-      <button class="tab-btn" data-tab="tab-congresso">🏛️ Congresso & Leis</button>
-      <button class="tab-btn" data-tab="tab-defesa">🛡️ Defesa & Geopolítica</button>
-      <button class="tab-btn" data-tab="tab-diario">📰 Diário Oficial</button>
+      <button class="tab-btn active" data-tab="tab-mapa">🗺️ Território & Logística</button>
+      <button class="tab-btn" data-tab="tab-economia">📊 Economia & Cadeias</button>
+      <button class="tab-btn" data-tab="tab-sociedade">👥 Sociedade & Pops</button>
+      <button class="tab-btn" data-tab="tab-congresso">🏛️ Congresso & Gabinete</button>
+      <button class="tab-btn" data-tab="tab-focos">🎯 Focos & Pesquisa</button>
+      <button class="tab-btn" data-tab="tab-defesa">🛡️ Defesa & Teatros</button>
+      <button class="tab-btn" data-tab="tab-diplo">🌎 Geopolítica & ABIN</button>
+      <button class="tab-btn" data-tab="tab-diario">📰 Diário & Crises</button>
     </nav>
 
     <main class="game-content">
 
-      <!-- ABA: MAPA -->
+      <!-- ABA 1: MAPA E TOPOLOGIA -->
       <div id="tab-mapa" class="tab-panel active">
         <div class="split-layout">
           <div class="card map-box">
             <div class="card-header-row">
-              <h3>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 20l-6-3V4l6 3 6-3 6 3v13l-6-3-6 3z" stroke="#ffdf00" stroke-width="1.6"/></svg>
-                Mapa Federativo do Brasil
-              </h3>
+              <h3>Mapa Federativo & Topologia</h3>
               <select id="map-filter">
-                <option value="approval">Filtro: Aprovação Popular</option>
-                <option value="gdp">Filtro: Força Econômica (PIB)</option>
-                <option value="infra">Filtro: Infraestrutura</option>
+                <option value="aprovacao">Lente 1: Político-Eleitoral (Aprovação)</option>
+                <option value="pib">Lente 2: Econômico-Produtivo (PIB Local)</option>
+                <option value="acesso">Lente 3: Acesso ao Mercado & Logística</option>
+                <option value="energia">Lente 4: Balanço Energético</option>
+                <option value="seguranca">Lente 5: Segurança & Radicalização</option>
               </select>
             </div>
 
             <div id="brazil-map-container" class="svg-wrapper">
               <svg id="brazil-map-svg" viewBox="0 0 640 760" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa do Brasil">
-                <defs>
-                  <filter id="uf-glow" x="-40%" y="-40%" width="180%" height="180%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffdf00" flood-opacity="0.85"/>
-                  </filter>
-                </defs>
                 <path class="uf-outline" d="M 263.75,590.06 L 259.06,544.97 L 288.89,528.69 L 312.19,515.98 L 315.31,491.83 L 313.72,483.61 L 310.63,467.67 L 259.06,461.23 L 260.63,435.47 L 254.38,416.14 L 230.9,384.58 L 219.56,369.33 L 218.44,367.83 L 226.25,322.74 L 218.44,305.03 L 210.63,282.48 L 141.88,263.16 L 126.8,264.45 L 123.13,264.77 L 85.63,280.87 L 90.31,282.48 L 60.63,282.48 L 20.0,256.72 L 23.13,226.12 L 62.19,222.9 L 71.56,174.59 L 71.09,164.38 L 70.0,140.78 L 71.56,121.45 L 79.38,95.69 L 95.16,84.5 L 104.38,77.97 L 120.0,86.02 L 157.5,73.14 L 160.63,40.93 L 195.0,32.88 L 218.44,20.0 L 229.38,32.88 L 265.31,48.99 L 281.38,54.66 L 320.0,68.31 L 359.06,37.71 L 374.69,76.36 L 405.94,102.13 L 424.67,113.71 L 437.19,121.45 L 463.75,134.33 L 471.56,145.61 L 495.0,152.05 L 499.69,152.05 L 523.12,152.05 L 562.19,164.93 L 574.14,171.09 L 609.06,189.09 L 614.39,204.0 L 620.0,219.68 L 618.44,234.17 L 618.11,238.88 L 616.88,256.72 L 598.41,277.11 L 595.0,280.87 L 584.06,313.08 L 562.19,314.69 L 561.46,319.94 L 556.13,358.43 L 555.94,359.78 L 552.81,393.6 L 538.75,411.31 L 534.06,432.25 L 525.37,454.0 L 523.12,459.62 L 507.5,474.11 L 463.75,482.17 L 449.69,487.0 L 440.31,490.22 L 411.74,511.63 L 405.94,515.98 L 404.38,527.26 L 393.44,565.9 L 382.5,588.45 L 380.93,590.29 L 348.12,628.71 L 312.19,604.55 L 295.0,591.67 L 263.75,590.06 Z" />
                 <g id="uf-layer">
                   <path id="BR-AC" class="uf-path" data-uf="AC" d="M 126.8,264.45 L 123.13,264.77 L 85.63,280.87 L 90.31,282.48 L 60.63,282.48 L 20.0,256.72 L 23.13,226.12 L 62.19,222.9 L 71.56,174.59 L 71.09,164.38 L 134.07,239.07 L 126.8,264.45 Z"><title>Acre</title></path>
@@ -257,53 +253,50 @@
 
           <div class="card state-inspector" id="state-details">
             <h3>Selecione um Estado no Mapa</h3>
-            <p class="muted">Clique em qualquer unidade federativa para inspecionar PIB local, aprovação do governo, infraestrutura e realizar investimentos diretos.</p>
+            <p class="muted">Clique em qualquer unidade federativa para inspecionar o governador, o índice de <strong>Acesso ao Mercado</strong>, o balanço energético e construir infraestrutura, usinas ou complexos industriais nas províncias.</p>
           </div>
         </div>
       </div>
 
-      <!-- ABA: ECONOMIA -->
+      <!-- ABA 2: ECONOMIA, CADEIAS E MÉTODOS -->
       <div id="tab-economia" class="tab-panel">
-        <div class="grid-2" id="economy-controls"></div>
+        <div id="economy-controls"></div>
       </div>
 
-      <!-- ABA: CONGRESSO -->
+      <!-- ABA 3: SOCIEDADE, QUALIFICAÇÃO E POPS -->
+      <div id="tab-sociedade" class="tab-panel">
+        <div id="society-controls"></div>
+      </div>
+
+      <!-- ABA 4: CONGRESSO, LEIS E GABINETE -->
       <div id="tab-congresso" class="tab-panel">
-        <div class="card">
-          <h3>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 10l8-6 8 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18" stroke="#ffdf00" stroke-width="1.6"/></svg>
-            Câmara dos Deputados & Senado Federal
-          </h3>
-          <p class="muted">Articule leis, monitore grupos de interesse e administre crises políticas.</p>
-          <div id="congress-benches"></div>
-        </div>
+        <div id="congress-benches"></div>
       </div>
 
-      <!-- ABA: DEFESA -->
+      <!-- ABA 5: FOCOS NACIONAIS E PESQUISA -->
+      <div id="tab-focos" class="tab-panel">
+        <div id="focos-container"></div>
+      </div>
+
+      <!-- ABA 6: DEFESA, INDÚSTRIA BÉLICA E TEATROS -->
       <div id="tab-defesa" class="tab-panel">
-        <div class="card">
-          <h3>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z" stroke="#2e5cf0" stroke-width="1.6"/></svg>
-            Ministério da Defesa & Relações Exteriores
-          </h3>
-          <p class="muted">Controle das Forças Armadas, indústria bélica e blocos (BRICS, Mercosul, EUA, UE).</p>
-          <div id="defense-overview"></div>
-        </div>
+        <div id="defense-overview"></div>
       </div>
 
-      <!-- ABA: DIÁRIO -->
+      <!-- ABA 7: GEOPOLÍTICA, COMÉRCIO E ABIN -->
+      <div id="tab-diplo" class="tab-panel">
+        <div id="diplo-container"></div>
+      </div>
+
+      <!-- ABA 8: DIÁRIO OFICIAL E CRISES -->
       <div id="tab-diario" class="tab-panel">
-        <div class="card">
-          <h3>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3z" stroke="#ffdf00" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#ffdf00" stroke-width="1.2"/></svg>
-            Histórico de Atos do Governo
-          </h3>
-          <ul id="gov-log" class="log-list"></ul>
-        </div>
+        <div id="diario-container"></div>
       </div>
 
     </main>
   </section>
+
+  <div id="modal-evento" style="display:none;"></div>
 
   <script src="dados.js"></script>
   <script src="motor.js"></script>
