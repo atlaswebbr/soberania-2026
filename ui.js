@@ -1,11 +1,11 @@
 /**
- * SOBERANIA 2026 - INTERFACE (v0.3)
+ * SOBERANIA 2026 - INTERFACE (v0.4 - Defesa & Geopolítica)
  */
 
 document.addEventListener("DOMContentLoaded", () => {
     configurarSetup();
     configurarAbas();
-    
+
     document.getElementById('btn-next-turn').addEventListener('click', () => {
         avancarTurno();
         atualizarTUDO();
@@ -15,10 +15,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    const filtroMapa = document.getElementById('map-filter');
+    if (filtroMapa) {
+        filtroMapa.addEventListener('change', (e) => renderizarMapa(e.target.value));
+    }
+
     if (localStorage.getItem('soberania2026_save')) {
         document.getElementById('btn-load-save').style.display = 'block';
         document.getElementById('btn-load-save').addEventListener('click', () => {
-            if(carregarJogo()) iniciarTelaJogo();
+            if (carregarJogo()) iniciarTelaJogo();
         });
     }
 });
@@ -50,11 +55,11 @@ function configurarSetup() {
 function iniciarTelaJogo() {
     document.getElementById('screen-setup').classList.remove('active');
     document.getElementById('screen-game').classList.add('active');
-    
+
     document.getElementById('hud-pres-name').textContent = Estado.presidente.nome;
     document.getElementById('hud-party-badge').textContent = Estado.partido.sigla;
     document.getElementById('hud-party-badge').style.backgroundColor = Estado.partido.cor;
-    
+
     renderizarMapa();
     atualizarTUDO();
     salvarJogo();
@@ -67,12 +72,14 @@ function atualizarTUDO() {
     document.getElementById('kpi-inflation').textContent = `${Estado.inflacao.toFixed(1)}%`;
     document.getElementById('kpi-selic').textContent = `${Estado.selic.toFixed(1)}%`;
     document.getElementById('kpi-budget').textContent = `R$ ${Estado.orcamento.toFixed(1)} bi`;
-    
+    document.getElementById('kpi-congress').textContent = `${calcularApoioCongresso().toFixed(0)}%`;
+
     const elAprov = document.getElementById('kpi-approval');
     elAprov.style.color = Estado.aprovacao < 30 ? "red" : (Estado.aprovacao > 60 ? "green" : "white");
 
     renderizarEconomia();
     renderizarCongresso();
+    renderizarDefesa();
     renderizarDiario();
 }
 
@@ -88,10 +95,15 @@ function configurarAbas() {
     });
 }
 
-function renderizarMapa() {
+function renderizarMapa(filtro) {
+    filtro = filtro || (document.getElementById('map-filter') ? document.getElementById('map-filter').value : 'approval');
     const container = document.getElementById('brazil-map-container');
     container.innerHTML = '';
     container.style.position = 'relative';
+
+    let valores = Estado.estados.map(e => filtro === 'gdp' ? e.pib : (filtro === 'infra' ? e.infra : e.aprovacao));
+    let min = Math.min(...valores);
+    let max = Math.max(...valores);
 
     Estado.estados.forEach(est => {
         const div = document.createElement('div');
@@ -100,12 +112,20 @@ function renderizarMapa() {
         div.style.top = `${est.y * 8}%`;
         div.style.width = '25px';
         div.style.height = '25px';
-        div.style.backgroundColor = est.aprovacao < 40 ? '#e05252' : (est.aprovacao > 60 ? '#009c3b' : '#4d6bfe');
+
+        let valor = filtro === 'gdp' ? est.pib : (filtro === 'infra' ? est.infra : est.aprovacao);
+        let pct = max === min ? 0.5 : (valor - min) / (max - min);
+
+        div.style.backgroundColor = pct < 0.33 ? '#e05252' : (pct > 0.66 ? '#009c3b' : '#4d6bfe');
         div.style.borderRadius = '50%';
         div.style.cursor = 'pointer';
         div.style.transform = 'translate(-50%, -50%)';
         div.style.border = '2px solid #fff';
-        div.title = est.nome;
+
+        let legenda = filtro === 'gdp' ? `PIB R$ ${est.pib.toFixed(1)} bi`
+            : filtro === 'infra' ? `Infra ${est.infra}/100`
+            : `Aprovação ${est.aprovacao.toFixed(0)}%`;
+        div.title = `${est.nome} — ${legenda}`;
 
         div.addEventListener('click', () => selecionarEstado(est.uf));
         container.appendChild(div);
@@ -131,7 +151,7 @@ window.acaoInvestir = function(uf, tipo) {
     if (res.sucesso) {
         renderizarMapa(); atualizarTUDO(); salvarJogo();
     }
-}
+};
 
 function renderizarEconomia() {
     document.getElementById('economy-controls').innerHTML = `
@@ -158,13 +178,13 @@ function renderizarEconomia() {
 window.mudarSelic = function(v) { alterarSelic(v); atualizarTUDO(); salvarJogo(); };
 window.mudarImposto = function(v) { alterarImposto(v); atualizarTUDO(); salvarJogo(); };
 
-// TELA DE CONGRESSO E GRUPOS DE INTERESSE
 function renderizarCongresso() {
     let container = document.getElementById('congress-benches');
-    if(!container) return;
-    
-    let html = `<h3>Capital Político: ${Estado.capitalPolitico} / 100</h3>`;
-    
+    if (!container) return;
+
+    let html = `<h3>Capital Político: ${Estado.capitalPolitico.toFixed(0)} / 100</h3>
+                <p class="muted">Apoio estimado no Congresso: ${calcularApoioCongresso().toFixed(0)}%</p>`;
+
     html += `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">`;
     for (let id in Estado.grupos) {
         let g = Estado.grupos[id];
@@ -196,7 +216,7 @@ function renderizarCongresso() {
             </div>
         `;
     }
-    
+
     container.innerHTML = html;
 }
 
@@ -205,22 +225,112 @@ window.votarLei = function(id) {
     alert(res.msg);
     atualizarTUDO();
     salvarJogo();
-}
+};
 
 window.abafarCpi = function() {
     let res = resolverCpi(50);
     alert(res.msg);
     atualizarTUDO();
     salvarJogo();
+};
+
+// ===== FASE 3: DEFESA & GEOPOLÍTICA =====
+
+function renderizarDefesa() {
+    const container = document.getElementById('defense-overview');
+    if (!container) return;
+
+    const d = Estado.defesa;
+    const poderTotal = calcularPoderMilitar();
+    const corPoder = poderTotal > 65 ? 'var(--br-green)' : (poderTotal < 40 ? 'var(--danger)' : 'var(--warning)');
+
+    const forcas = [
+        { id: 'exercito', nome: 'Exército', icone: '🪖' },
+        { id: 'marinha', nome: 'Marinha', icone: '⚓' },
+        { id: 'aeronautica', nome: 'Aeronáutica', icone: '✈️' }
+    ];
+
+    let htmlForcas = '';
+    forcas.forEach(f => {
+        let poder = d[f.id];
+        let cor = poder > 65 ? 'var(--br-green)' : (poder < 40 ? 'var(--danger)' : 'var(--warning)');
+        htmlForcas += `
+            <div style="margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
+                    <span>${f.icone} ${f.nome}</span>
+                    <strong>${poder.toFixed(0)}/100</strong>
+                </div>
+                <div style="width:100%; background:#333; height:6px; border-radius:3px; margin:4px 0 8px;">
+                    <div style="width:${poder}%; background:${cor}; height:6px; border-radius:3px;"></div>
+                </div>
+                <button class="btn-primary" style="padding:0.4rem 0.8rem; font-size:0.8rem;" onclick="window.acaoInvestirDefesa('${f.id}')">Investir em ${f.nome} (R$ 8 bi)</button>
+            </div>
+        `;
+    });
+
+    let htmlDiplomacia = '';
+    Estado.diplomacia.forEach(rel => {
+        let cor = rel.relacao > 65 ? 'var(--br-green)' : (rel.relacao < 40 ? 'var(--danger)' : 'var(--warning)');
+        htmlDiplomacia += `
+            <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+                <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
+                    <span><strong>${rel.nome}</strong> <small class="muted">(Comércio: ${rel.comercio})</small></span>
+                    <strong>${rel.relacao.toFixed(0)}/100</strong>
+                </div>
+                <div style="width:100%; background:#333; height:6px; border-radius:3px; margin:4px 0 8px;">
+                    <div style="width:${rel.relacao}%; background:${cor}; height:6px; border-radius:3px;"></div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="btn-secondary" style="padding:0.4rem 0.7rem; font-size:0.75rem;" onclick="window.acaoDiplomacia('${rel.id}', 'melhorar')">Aproximação (20 CP)</button>
+                    <button class="btn-secondary" style="padding:0.4rem 0.7rem; font-size:0.75rem;" onclick="window.acaoDiplomacia('${rel.id}', 'piorar')">Postura Dura</button>
+                    <button class="btn-primary" style="padding:0.4rem 0.7rem; font-size:0.75rem;" onclick="window.acaoAcordo('${rel.id}')">Acordo Comercial (20 CP)</button>
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = `
+        <div class="grid-2">
+            <div class="card" style="margin-bottom:0;">
+                <h3>⚔️ Forças Armadas</h3>
+                <p style="margin-bottom:10px;">Poder Militar Total: <strong style="color:${corPoder};">${poderTotal.toFixed(1)} / 100</strong></p>
+                <p class="muted" style="margin-bottom:15px;">Orçamento de Defesa: R$ ${d.orcamentoDefesa.toFixed(1)} bi/mês | Indústria Bélica: ${d.industriaBelica.toFixed(0)}/100</p>
+                ${htmlForcas}
+            </div>
+            <div class="card" style="margin-bottom:0;">
+                <h3>🌎 Diplomacia & Comércio Exterior</h3>
+                <p class="muted" style="margin-bottom:15px;">Relações internacionais afetam o comércio exterior e o PIB de Serviços.</p>
+                ${htmlDiplomacia}
+            </div>
+        </div>
+    `;
 }
+
+window.acaoInvestirDefesa = function(forca) {
+    const res = investirDefesa(forca);
+    alert(res.msg);
+    if (res.sucesso) { atualizarTUDO(); salvarJogo(); }
+};
+
+window.acaoDiplomacia = function(id, acao) {
+    const res = ajustarDiplomacia(id, acao);
+    alert(res.msg);
+    if (res.sucesso) { atualizarTUDO(); salvarJogo(); }
+};
+
+window.acaoAcordo = function(id) {
+    const res = acordoComercial(id);
+    alert(res.msg);
+    if (res.sucesso) { atualizarTUDO(); salvarJogo(); }
+};
 
 function renderizarDiario() {
     const log = document.getElementById('gov-log');
-    if(log) log.innerHTML = Estado.logs.slice(0, 15).map(l => `<li>${l}</li>`).join('');
+    if (log) log.innerHTML = Estado.logs.slice(0, 15).map(l => `<li>${l}</li>`).join('');
 }
 
 function abrirModalEvento(ev) {
-    let botoesHtml = ev.opcoes.map((op, index) => 
+    let botoesHtml = ev.opcoes.map((op, index) =>
         `<button class="btn-primary" onclick="window.resolverEvento(${index})" style="margin-top:10px; display:block; width:100%;">${op.texto}</button>`
     ).join('');
 
@@ -242,8 +352,9 @@ function abrirModalEvento(ev) {
 
 window.resolverEvento = function(indexOpcao) {
     let ev = Estado.eventosAtivos.shift();
-    ev.opcoes[indexOpcao].efeito();
+    let efeitoId = ev.opcoes[indexOpcao].efeitoId;
+    if (EFEITOS_EVENTOS[efeitoId]) EFEITOS_EVENTOS[efeitoId]();
     document.getElementById('modal-evento').style.display = 'none';
     atualizarTUDO();
     salvarJogo();
-}
+};
