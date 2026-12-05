@@ -1,5 +1,4 @@
-// dados.js — Base de Dados do Brasil (Cenário 2026) — SOBERANIA 2026 v1.0
-
+// dados.js — Base de Dados do Brasil (Cenário 2026) — SOBERANIA 2026 v2.0
 window.DADOS_BRASIL = {
   economiaInicial: {
     pibAnual: 11850, inflacao: 4.5, selic: 11.25, desemprego: 6.8, dividaPublica: 76.5,
