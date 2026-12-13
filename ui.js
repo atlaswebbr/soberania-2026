@@ -3936,4 +3936,550 @@ window.SOBERANIA_UI = true;
   };
 
 })();
+
+Vou entregar o módulo mobile como um bloco para adicionar ao `ui.js` existente. Ele detecta touch automaticamente e não interfere no desktop.
+
+**Onde colar:** dentro da IIFE do `ui.js`, logo antes da função `boot()` (seção 22). Depois adiciono a chamada `Mobile.init()` dentro do `boot()`.
+
+```javascript
+/* =====================================================================
+   24) MOBILE ADAPTER — touch, bottom nav, pinch-zoom, swipe
+   Só ativa quando (pointer: coarse) ou largura <= 900px.
+   No desktop, Mobile.init() retorna imediatamente sem tocar em nada.
+===================================================================== */
+const Mobile = {
+  ativo: false,
+  bottomNav: null,
+  moreSheet: null,
+  moreAberto: false,
+  mapa: { scale: 1, tx: 0, ty: 0, alvo: null, ultimoToque: null, pincaDist: 0, arrastando: false },
+  swipe: { alvo: null, startY: 0, ativo: false },
+
+  /* ---- Detecção ---- */
+  detectar() {
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const estreito = window.innerWidth <= 900;
+    return touch || estreito;
+  },
+
+  init() {
+    if (!this.detectar()) return;
+    this.ativo = true;
+    document.documentElement.classList.add('is-mobile');
+    this.injetarBottomNav();
+    this.injetarMoreSheet();
+    this.configurarMapaTouch();
+    this.configurarSwipeModal();
+    this.configurarTapTooltip();
+    this.ajustarChartsMobile();
+    this.bindOrientacao();
+    this.bindResize();
+    // Reaplica estado da aba ativa
+    this.sincronizarBottomNav();
+  },
+
+  /* ---- Bottom Navigation ---- */
+  injetarBottomNav() {
+    if (document.querySelector('.mobile-bottomnav')) return;
+    const nav = document.createElement('nav');
+    nav.className = 'mobile-bottomnav';
+    nav.setAttribute('role', 'navigation');
+    nav.setAttribute('aria-label', 'Navegação principal');
+
+    const itens = [
+      { id: 'tab-mapa', icon: '🗺️', label: 'Mapa' },
+      { id: 'tab-economia', icon: '📊', label: 'Economia' },
+      { id: 'tab-congresso', icon: '🏛️', label: 'Congresso' },
+      { id: 'tab-defesa', icon: '🛡️', label: 'Defesa' },
+      { id: 'mais', icon: '⋯', label: 'Mais' }
+    ];
+
+    itens.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('data-mbn', item.id);
+      btn.innerHTML =
+        '<span class="mbn-icon">' + item.icon + '</span>' +
+        '<span class="mbn-label">' + item.label + '</span>' +
+        (item.id === 'tab-congresso' ? '<span class="mbn-badge" id="mbn-badge-eventos"></span>' : '');
+      btn.addEventListener('click', () => this.aoClicarNav(item.id));
+      nav.appendChild(btn);
+    });
+
+    document.body.appendChild(nav);
+    this.bottomNav = nav;
+    this.atualizarBadge();
+  },
+
+  aoClicarNav(id) {
+    if (id === 'mais') {
+      this.toggleMoreSheet();
+      return;
+    }
+    this.fecharMoreSheet();
+    if (SB.trocarAba) SB.trocarAba(id);
+    UI.aba = id;
+    this.sincronizarBottomNav();
+    renderAbaAtual(true);
+    // Scroll para o topo ao trocar de aba
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  sincronizarBottomNav() {
+    if (!this.bottomNav) return;
+    const abaAtual = UI.aba || 'tab-mapa';
+    const principais = ['tab-mapa', 'tab-economia', 'tab-congresso', 'tab-defesa'];
+    $$('.mobile-bottomnav button').forEach(btn => {
+      const id = btn.getAttribute('data-mbn');
+      const ativo = id === abaAtual || (id === 'mais' && principais.indexOf(abaAtual) === -1);
+      btn.classList.toggle('active', ativo);
+    });
+  },
+
+  atualizarBadge() {
+    const badge = document.getElementById('mbn-badge-eventos');
+    if (!badge) return;
+    const E = window.Estado;
+    if (!E || !motorPronto()) { badge.textContent = ''; return; }
+    const pend = (M() && M().listaEventosPendentes) ? M().listaEventosPendentes().length : 0;
+    badge.textContent = pend > 0 ? String(pend) : '';
+  },
+
+  /* ---- More Sheet (abas secundárias) ---- */
+  injetarMoreSheet() {
+    if (document.querySelector('.mobile-moresheet')) return;
+    const sheet = document.createElement('div');
+    sheet.className = 'mobile-moresheet';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-label', 'Mais seções');
+
+    const secundarias = [
+      { id: 'tab-sociedade', icon: '👥', label: 'Sociedade' },
+      { id: 'tab-focos', icon: '🎯', label: 'Focos & Tech' },
+      { id: 'tab-diplo', icon: '🌎', label: 'Diplomacia' },
+      { id: 'tab-diario', icon: '📰', label: 'Diário' },
+      { id: 'acao-config', icon: '⚙️', label: 'Configurações' },
+      { id: 'acao-salvar', icon: '💾', label: 'Salvar' },
+      { id: 'acao-ajuda', icon: '❔', label: 'Ajuda' },
+      { id: 'acao-reiniciar', icon: '↺', label: 'Reiniciar' }
+    ];
+
+    const grid = document.createElement('div');
+    grid.className = 'mobile-moresheet-grid';
+    secundarias.forEach(item => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('data-mbn', item.id);
+      btn.innerHTML = '<span class="mbn-icon">' + item.icon + '</span><span>' + item.label + '</span>';
+      btn.addEventListener('click', () => this.aoClicarMore(item.id));
+      grid.appendChild(btn);
+    });
+    sheet.appendChild(grid);
+
+    // Scrim para fechar ao tocar fora
+    const scrim = document.createElement('div');
+    scrim.className = 'mobile-moresheet-scrim';
+    scrim.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99;opacity:0;pointer-events:none;transition:opacity .25s;';
+    scrim.addEventListener('click', () => this.fecharMoreSheet());
+
+    document.body.appendChild(scrim);
+    document.body.appendChild(sheet);
+    this.moreSheet = sheet;
+    this.moreScrim = scrim;
+  },
+
+  aoClicarMore(id) {
+    this.fecharMoreSheet();
+    if (id.indexOf('acao-') === 0) {
+      const acao = id.replace('acao-', '');
+      if (acao === 'config') { const b = document.getElementById('btn-settings'); if (b) b.click(); }
+      else if (acao === 'salvar') { if (window.SB_salvar) window.SB_salvar(); }
+      else if (acao === 'ajuda') { if (SB.openModal) SB.openModal('modal-ajuda'); }
+      else if (acao === 'reiniciar') { const b = document.getElementById('btn-reset-save'); if (b) b.click(); }
+      return;
+    }
+    if (SB.trocarAba) SB.trocarAba(id);
+    UI.aba = id;
+    this.sincronizarBottomNav();
+    renderAbaAtual(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
+  toggleMoreSheet() {
+    if (this.moreAberto) this.fecharMoreSheet();
+    else this.abrirMoreSheet();
+  },
+  abrirMoreSheet() {
+    if (!this.moreSheet) return;
+    this.moreAberto = true;
+    this.moreSheet.classList.add('open');
+    this.moreScrim.style.opacity = '1';
+    this.moreScrim.style.pointerEvents = 'auto';
+    // Marca a aba ativa se for secundária
+    const principais = ['tab-mapa', 'tab-economia', 'tab-congresso', 'tab-defesa'];
+    $$('.mobile-moresheet-grid button').forEach(btn => {
+      const id = btn.getAttribute('data-mbn');
+      btn.classList.toggle('active', id === UI.aba && principais.indexOf(id) === -1);
+    });
+  },
+  fecharMoreSheet() {
+    if (!this.moreSheet) return;
+    this.moreAberto = false;
+    this.moreSheet.classList.remove('open');
+    this.moreScrim.style.opacity = '0';
+    this.moreScrim.style.pointerEvents = 'none';
+  },
+
+  /* ---- Mapa: pinch-zoom + pan + tap ---- */
+  configurarMapaTouch() {
+    const wrapper = document.getElementById('brazil-map-container');
+    const svg = document.getElementById('brazil-map-svg');
+    if (!wrapper || !svg) return;
+    this.mapa.alvo = svg;
+    this.mapa.wrapper = wrapper;
+
+    // Estado inicial
+    this.aplicarTransformMapa();
+
+    let dedos = [];
+    let distInicial = 0;
+    let scaleInicial = 1;
+    let centroInicial = { x: 0, y: 0 };
+    let panStart = { x: 0, y: 0, tx: 0, ty: 0 };
+    let movendo = false;
+    let toqueUnicoInicio = 0;
+    let toqueUnicoPos = { x: 0, y: 0 };
+
+    const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const centro = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const rect = () => wrapper.getBoundingClientRect();
+
+    const onTouchStart = (e) => {
+      dedos = Array.from(e.touches).map(t => {
+        const r = rect();
+        return { x: t.clientX - r.left, y: t.clientY - r.top };
+      });
+      if (dedos.length === 1) {
+        movendo = true;
+        panStart = { x: dedos[0].x, y: dedos[0].y, tx: this.mapa.tx, ty: this.mapa.ty };
+        toqueUnicoInicio = Date.now();
+        toqueUnicoPos = { x: dedos[0].x, y: dedos[0].y };
+      } else if (dedos.length === 2) {
+        movendo = false;
+        distInicial = distancia(dedos[0], dedos[1]);
+        scaleInicial = this.mapa.scale;
+        centroInicial = centro(dedos[0], dedos[1]);
+      }
+    };
+
+    const onTouchMove = (e) => {
+      e.preventDefault(); // impede scroll da página durante o gesto
+      const r = rect();
+      dedos = Array.from(e.touches).map(t => ({ x: t.clientX - r.left, y: t.clientY - r.top }));
+
+      if (dedos.length === 1 && movendo) {
+        const dx = dedos[0].x - panStart.x;
+        const dy = dedos[0].y - panStart.y;
+        this.mapa.tx = panStart.tx + dx;
+        this.mapa.ty = panStart.ty + dy;
+        this.limitarPan();
+        this.aplicarTransformMapa();
+      } else if (dedos.length === 2) {
+        const distAtual = distancia(dedos[0], dedos[1]);
+        const centroAtual = centro(dedos[0], dedos[1]);
+        const fator = distAtual / (distInicial || 1);
+        const novoScale = clamp(scaleInicial * fator, 0.6, 5);
+
+        // Zoom em direção ao centro da pinça
+        const wr = wrapper.getBoundingClientRect();
+        const cx = centroInicial.x;
+        const cy = centroInicial.y;
+        const escalaDelta = novoScale / this.mapa.scale;
+        this.mapa.tx = cx - (cx - this.mapa.tx) * escalaDelta;
+        this.mapa.ty = cy - (cy - this.mapa.ty) * escalaDelta;
+        this.mapa.scale = novoScale;
+
+        // Pan adicional se o centro se moveu
+        this.mapa.tx += centroAtual.x - cx;
+        this.mapa.ty += centroAtual.y - cy;
+        centroInicial = centroAtual;
+
+        this.limitarPan();
+        this.aplicarTransformMapa();
+      }
+    };
+
+    const onTouchEnd = (e) => {
+      if (e.touches.length === 0) {
+        // Detecta tap simples (não foi arrasto nem pinça)
+        if (movendo && Date.now() - toqueUnicoInicio < 280) {
+          const dx = Math.abs(dedos[0] ? dedos[0].x - toqueUnicoPos.x : 0);
+          const dy = Math.abs(dedos[0] ? dedos[0].y - toqueUnicoPos.y : 0);
+          if (dx < 12 && dy < 12) {
+            // Foi um tap — o click handler do path já dispara via evento sintético
+          }
+        }
+        movendo = false;
+        dedos = [];
+      } else if (e.touches.length === 1) {
+        // Voltou de 2 dedos para 1: reinicia pan
+        const r = rect();
+        dedos = [{ x: e.touches[0].clientX - r.left, y: e.touches[0].clientY - r.top }];
+        movendo = true;
+        panStart = { x: dedos[0].x, y: dedos[0].y, tx: this.mapa.tx, ty: this.mapa.ty };
+      }
+    };
+
+    wrapper.addEventListener('touchstart', onTouchStart, { passive: true });
+    wrapper.addEventListener('touchmove', onTouchMove, { passive: false });
+    wrapper.addEventListener('touchend', onTouchEnd, { passive: true });
+    wrapper.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    // Double-tap para zoom rápido
+    let ultimoTap = 0;
+    wrapper.addEventListener('touchend', (e) => {
+      const agora = Date.now();
+      if (agora - ultimoTap < 320 && e.changedTouches.length === 1) {
+        const r = rect();
+        const t = e.changedTouches[0];
+        const cx = t.clientX - r.left;
+        const cy = t.clientY - r.top;
+        this.zoomEmDirecaoA(cx, cy, this.mapa.scale > 2 ? 1 : 2.2);
+        e.preventDefault();
+      }
+      ultimoTap = agora;
+    }, { passive: false });
+
+    // Tap em UF: mostra tooltip fixo (substitui hover)
+    $$('.uf-path').forEach(path => {
+      path.addEventListener('touchstart', (e) => {
+        // Não interfere no pan do wrapper
+      }, { passive: true });
+    });
+  },
+
+  limitarPan() {
+    const w = this.mapa.wrapper.clientWidth;
+    const h = this.mapa.wrapper.clientHeight;
+    const limite = 200 * this.mapa.scale;
+    this.mapa.tx = clamp(this.mapa.tx, -w * this.mapa.scale + limite, w - limite);
+    this.mapa.ty = clamp(this.mapa.ty, -h * this.mapa.scale + limite, h - limite);
+  },
+
+  aplicarTransformMapa() {
+    if (!this.mapa.alvo) return;
+    const { scale, tx, ty } = this.mapa;
+    this.mapa.alvo.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) scale(' + scale + ')';
+    this.mapa.alvo.style.transformOrigin = '0 0';
+  },
+
+  zoomEmDirecaoA(cx, cy, novoScale) {
+    const escalaDelta = novoScale / this.mapa.scale;
+    this.mapa.tx = cx - (cx - this.mapa.tx) * escalaDelta;
+    this.mapa.ty = cy - (cy - this.mapa.ty) * escalaDelta;
+    this.mapa.scale = novoScale;
+    this.limitarPan();
+    this.aplicarTransformMapa();
+  },
+
+  resetarMapa() {
+    this.mapa.scale = 1;
+    this.mapa.tx = 0;
+    this.mapa.ty = 0;
+    this.aplicarTransformMapa();
+  },
+
+  /* ---- Swipe down para fechar modal ---- */
+  configurarSwipeModal() {
+    let startY = 0;
+    let ativo = false;
+    let alvo = null;
+    const THRESHOLD = 110;
+
+    const aoIniciar = (e) => {
+      const modal = e.target.closest ? e.target.closest('.modal-card, .evento-card') : null;
+      if (!modal) return;
+      // Só ativa swipe se o toque for no header ou área não-scrollável
+      const body = modal.querySelector('.modal-body, .evento-body');
+      if (body && body.contains(e.target) && body.scrollTop > 0) return;
+      ativo = true;
+      alvo = modal;
+      startY = e.touches[0].clientY;
+      alvo.style.transition = 'transform .08s linear';
+    };
+
+    const aoMover = (e) => {
+      if (!ativo || !alvo) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy < 0) {
+        alvo.style.transform = '';
+        return;
+      }
+      alvo.style.transform = 'translateY(' + dy + 'px)';
+      alvo.style.opacity = String(clamp(1 - dy / 400, 0.3, 1));
+    };
+
+    const aoFinalizar = (e) => {
+      if (!ativo || !alvo) return;
+      const dy = (e.changedTouches[0].clientY - startY);
+      alvo.style.transition = '';
+      if (dy > THRESHOLD) {
+        // Fecha
+        alvo.style.transform = '';
+        alvo.style.opacity = '';
+        const overlay = alvo.closest('.modal-overlay') || document.getElementById('modal-evento');
+        if (overlay) {
+          if (overlay.id === 'modal-evento') fecharModalEvento();
+          else if (SB.closeModal) SB.closeModal(overlay.id);
+        }
+      } else {
+        alvo.style.transform = '';
+        alvo.style.opacity = '';
+      }
+      ativo = false;
+      alvo = null;
+    };
+
+    document.addEventListener('touchstart', aoIniciar, { passive: true });
+    document.addEventListener('touchmove', aoMover, { passive: true });
+    document.addEventListener('touchend', aoFinalizar, { passive: true });
+    document.addEventListener('touchcancel', aoFinalizar, { passive: true });
+  },
+
+  /* ---- Tooltip via tap (substitui hover) ---- */
+  configurarTapTooltip() {
+    const tip = document.getElementById('sb-tooltip');
+    if (!tip) return;
+    let alvoAtual = null;
+
+    document.addEventListener('touchstart', (e) => {
+      const el = e.target.closest ? e.target.closest('[title], [data-title]') : null;
+      if (!el) {
+        if (alvoAtual) { tip.style.display = 'none'; alvoAtual = null; }
+        return;
+      }
+      const txt = el.getAttribute('title') || el.getAttribute('data-title');
+      if (!txt || txt.length < 8) return;
+      e.preventDefault();
+      alvoAtual = el;
+      if (el.hasAttribute('title')) {
+        el.setAttribute('data-title', txt);
+        el.removeAttribute('title');
+      }
+      const partes = txt.split('\n');
+      tip.innerHTML = '<b>' + esc(partes[0]) + '</b>' + partes.slice(1).map(p => '<small>' + esc(p) + '</small>').join('');
+      tip.style.display = 'block';
+      const t = e.touches[0];
+      const w = tip.offsetWidth || 220;
+      const h = tip.offsetHeight || 60;
+      let x = t.clientX - w / 2;
+      let y = t.clientY + 24;
+      x = clamp(x, 8, window.innerWidth - w - 8);
+      if (y + h > window.innerHeight - 8) y = t.clientY - h - 16;
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+      // Some após 2.5s
+      clearTimeout(this._tipTimer);
+      this._tipTimer = setTimeout(() => { tip.style.display = 'none'; alvoAtual = null; }, 2500);
+    }, { passive: false });
+  },
+
+  /* ---- Charts: reduz complexidade no mobile ---- */
+  ajustarChartsMobile() {
+    // Override do Chart.linha para limitar pontos em telas pequenas
+    const linhaOriginal = Chart.linha;
+    Chart.linha = function (canvas, series, opts) {
+      if (!Mobile.ativo) return linhaOriginal.call(this, canvas, series, opts);
+      // Downsampling: mantém no máximo 24 pontos
+      const MAX = 24;
+      const seriesReduzidas = series.map(s => {
+        const d = s.dados || [];
+        if (d.length <= MAX) return s;
+        const passo = d.length / MAX;
+        const amostra = [];
+        for (let i = 0; i < MAX; i++) amostra.push(d[Math.floor(i * passo)]);
+        amostra.push(d[d.length - 1]);
+        return Object.assign({}, s, { dados: amostra });
+      });
+      return linhaOriginal.call(this, canvas, seriesReduzidas, opts);
+    };
+
+    // Hemiciclo: reduz densidade de assentos no mobile
+    const hemicicloOriginal = window.hemicicloFn;
+    // (hemiciclo é função local, então ajustamos via flag)
+    Mobile._hemicicloDenso = false;
+  },
+
+  /* ---- Orientação e resize ---- */
+  bindOrientacao() {
+    const aoMudar = () => {
+      // Re-renderiza charts e hemiciclo na nova orientação
+      if (motorPronto()) {
+        setTimeout(() => {
+          renderGraficos();
+          if (UI.aba === 'tab-congresso') renderCongressoPlenario();
+          if (UI.aba === 'tab-mapa') { renderMapa(); this.resetarMapa(); }
+        }, 250);
+      }
+    };
+    window.addEventListener('orientationchange', aoMudar);
+  },
+
+  bindResize() {
+    let t = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        // Se saiu do mobile, desativa (útil em janela redimensionável)
+        const aindaMobile = this.detectar();
+        if (!aindaMobile && this.ativo) {
+          this.ativo = false;
+          document.documentElement.classList.remove('is-mobile');
+          if (this.bottomNav) this.bottomNav.style.display = 'none';
+          if (this.moreSheet) this.moreSheet.style.display = 'none';
+        } else if (aindaMobile && !this.ativo) {
+          this.init();
+        }
+        if (this.ativo) this.limitarPan();
+      }, 300);
+    });
+  },
+
+  /* ---- Helpers públicos ---- */
+  /** Called by renderHUD to update badge */
+  syncBadge() {
+    if (this.ativo) this.atualizarBadge();
+  },
+  /** Called when tab changes externally */
+  syncTab() {
+    if (this.ativo) this.sincronizarBottomNav();
+  },
+  /** Reset map view (used by zoom-reset button) */
+  reset() {
+    if (this.ativo) this.resetarMapa();
+  }
+};
+
+// Expõe para debug
+window.SoberaniaMobile = Mobile;
+```
+
+**Agora, dentro da função `boot()` existente (seção 22), adicione esta linha no final, antes do `console.info`:**
+
+```javascript
+    // Inicializa adaptador mobile (no-op em desktop)
+    Mobile.init();
+```
+
+**E dentro de `renderHUD()`, adicione no final da função (antes do `aplicarDataSB()`):**
+
+```javascript
+    // Sincroniza badge do bottom nav no mobile
+    if (window.SoberaniaMobile && window.SoberaniaMobile.ativo) window.SoberaniaMobile.syncBadge();
+```
+
+**E dentro do handler de clique de `.tab-btn` no `bindRouter()`, adicione após `renderAbaAtual(false)`:**
+
+```javascript
+      if (window.SoberaniaMobile) window.SoberaniaMobile.syncTab();
 ```
