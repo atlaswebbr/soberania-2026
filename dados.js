@@ -1,3 +1,4 @@
+```javascript //
 // =====================================================================
 //  SOBERANIA 2026 — BANCO DE DADOS MESTRE
 //  v3.0 — "Prime Architecture / Full Doctrine"
