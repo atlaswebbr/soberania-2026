@@ -641,7 +641,7 @@ if (num(est.criminalidade) > 60) itens.push(['Pressão por operações de segura
 if (num(est.pobreza || 25) > 35) itens.push(['Demanda por programas sociais', 'Média']);
 if (num(est.aprovacaoLocal) < 40) itens.push(['Governador cobra repasses federais', 'Média']);
 if (!itens.length) itens.push(['Sem pressões relevantes no momento', 'Baixa']);
-dem.innerHTML = itens.map(i => '<li><span>' + esc(i[0]) + '</span>' + tag(i[1], i[1] i[1] === 'Alta' ? 'crit' : i[1] === 'Média' ? 'warn' : 'good') + '</li>').join('');
+dem.innerHTML = itens.map(i => '<li><span>' + esc(i[0]) + '</span>' + tag(i[1], i[1] === 'Alta' ? 'crit' : i[1] === 'Média' ? 'warn' : 'good') + '</li>').join('');
 }
 // segurança / facções
 const fac = $('#insp-faccoes');
