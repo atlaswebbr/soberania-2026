@@ -1,4 +1,3 @@
-```javascript
 // =====================================================================
 //  SOBERANIA 2026 — CAMADA DE INTERFACE (ui.js) v8.0 "Itamaraty"
 // ---------------------------------------------------------------------
@@ -3941,7 +3940,7 @@ Vou entregar o módulo mobile como um bloco para adicionar ao `ui.js` existente.
 
 **Onde colar:** dentro da IIFE do `ui.js`, logo antes da função `boot()` (seção 22). Depois adiciono a chamada `Mobile.init()` dentro do `boot()`.
 
-```javascript
+
 /* =====================================================================
    24) MOBILE ADAPTER — touch, bottom nav, pinch-zoom, swipe
    Só ativa quando (pointer: coarse) ou largura <= 900px.
@@ -4462,24 +4461,18 @@ const Mobile = {
 
 // Expõe para debug
 window.SoberaniaMobile = Mobile;
-```
+
 
 **Agora, dentro da função `boot()` existente (seção 22), adicione esta linha no final, antes do `console.info`:**
 
-```javascript
+
     // Inicializa adaptador mobile (no-op em desktop)
     Mobile.init();
-```
 
 **E dentro de `renderHUD()`, adicione no final da função (antes do `aplicarDataSB()`):**
 
-```javascript
     // Sincroniza badge do bottom nav no mobile
     if (window.SoberaniaMobile && window.SoberaniaMobile.ativo) window.SoberaniaMobile.syncBadge();
-```
-
 **E dentro do handler de clique de `.tab-btn` no `bindRouter()`, adicione após `renderAbaAtual(false)`:**
 
-```javascript
-      if (window.SoberaniaMobile) window.SoberaniaMobile.syncTab();
-```
+      if (window.SoberaniaMobile) window.SoberaniaMobile.syncTab() 
