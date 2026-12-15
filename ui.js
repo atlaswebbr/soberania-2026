@@ -18,7 +18,6 @@ const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : (d || 0));
 const r1 = v => Math.round(num(v) * 10) / 10;
 const r0 = v => Math.round(num(v));
 const NL = String.fromCharCode(10);
-const NL = String.fromCharCode(10);
 function esc(v) {
 if (v === null || v === undefined) return '';
 return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
