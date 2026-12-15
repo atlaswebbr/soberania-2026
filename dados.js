@@ -27,7 +27,7 @@ const _SBclamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Congelamento raso proposital: mantém compatibilidade com motores
  *  que já leem objetos aninhados. Para blindagem total use
  *  SB_DATA.blindar(DADOS_BRASIL) após o boot. */
-const _sbCongelarRaso = obj => Object.freeze(obj);
+const _SBCongelarRaso = obj => Object.freeze(obj);
 
 /* =====================================================================
    1) CONSTANTES GLOBAIS (anti magic-string)
