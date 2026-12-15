@@ -17,7 +17,7 @@
 //      inline do index.html executar, assumindo o controle da interface.
 //
 //  v8.1 — correções aplicadas:
-//    • Strings com quebra de linha literal convertidas para '\n'
+//    • Strings com quebra de linha literal convertidas para '\n
 //    • Bloco Mobile movido para DENTRO da IIFE (antes de boot())
 //    • Hooks Mobile.init() / syncBadge() / syncTab() inseridos nos pontos certos
 //    • Nenhum texto de documentação solto fora de comentários
