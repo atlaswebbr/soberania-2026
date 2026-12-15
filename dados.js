@@ -2462,4 +2462,4 @@ window.SB_DATA = SB_DATA;
     if (typeof console !== 'undefined') console.error('[SOBERANIA 2026] falha no auto-diagnóstico:', erro);
   }
 })();
-```
+                                                                                                                           
